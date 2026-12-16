@@ -295,21 +295,22 @@ function hFiltres(){const sal=isStaff()?ui.hSal:S.uid;return S.heures.pts.filter
 function hLigne(x,sup){return `<div class="card"><div class="row"><div class="grow"><div class="t">${hIco(x.act)} ${esc(x.act)}</div><div class="sub">${esc(hNom(x.sal))} · ${hJour(x.debut)} · ${hm(x.debut)} → ${hm(x.fin)}${x.manuel?' · manuel':''}</div></div><span class="badge">${hms(x.fin-x.debut).slice(0,5)}</span>${sup?`<button class="btn small sec2" data-a="hSup" data-id="${x.id}" aria-label="Supprimer">✕</button>`:''}</div></div>`}
 function vHeures(){
   const tab=ui.hTab||'pointer';
-  const onglets=`<div class="onglets"><button data-a="hTab" data-v="pointer" class="${tab==='pointer'?'on':''}">Pointer</button><button data-a="hTab" data-v="donnees" class="${tab==='donnees'?'on':''}">${isStaff()?'Données de pointage':'Mes heures'}</button></div>`;
+  const onglets=`<div class="onglets"><button data-a="hTab" data-v="pointer">‹ Pointer</button><button data-a="hTab" data-v="donnees" class="${tab==='donnees'||(tab==='reglages'&&!isStaff())?'on':''}">${isStaff()?'Données':'Mes heures'}</button>${isStaff()?`<button data-a="hTab" data-v="reglages" class="${tab==='reglages'?'on':''}">Réglages</button>`:''}</div>`;
   if(tab==='pointer'){
     const qui=hQui();
-    if(!qui)return header('Gestion des heures')+onglets+'<div class="sec"><div class="empty">Aucun salarié n’a encore accès au pointage. Ouvre la page dans Administrateur.</div></div>';
+    if(!qui)return header('Gestion des heures')+'<div class="sec"><div class="empty">Aucun salarié n’a encore accès au pointage. Ouvre la page dans Administrateur.</div></div>';
     const ec=S.heures.enCours[qui];
-    const der=S.heures.pts.filter(x=>x.sal===qui).sort((a,b)=>b.fin-a.fin)[0];
-    return header('Gestion des heures')+onglets+`<div class="sec">
-    ${isStaff()?`<div class="card"><div class="sub" style="margin-bottom:8px">Staff · Pointer pour :</div><div class="pour">${salaries().map(u=>`<button class="chip ${qui===u.id?'on':''}" data-a="hPour" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div></div>`:`<div class="info">Accès individuel : tu ne vois et ne pointes que tes propres heures.</div>`}
-    <div class="card"><div class="row"><div class="grow"><div class="t">Bonjour ${esc(prenom(me().nom))} !</div><div class="sub">${qui===S.uid?'Prêt à démarrer ta journée ?':'Tu pointes pour '+esc(hNom(qui))+'.'}</div></div></div>
-     <div class="row" style="margin-top:10px"><span class="grow sub">Total aujourd’hui${qui!==S.uid?' ('+esc(hNom(qui))+')':''}</span><span class="chrono" id="htot" style="font-size:26px">${hms(hTot(qui,minuit()))}</span></div></div>
-    ${ec?`<div class="card encours"><div class="sub">Période en cours</div><div class="t" style="font-size:20px;margin:4px 0">${hIco(ec.act)} ${esc(ec.act)}</div><div class="sub">Démarré à ${hm(ec.debut)}</div><div class="chrono" id="hch" style="margin:12px 0 0">${hms(Date.now()-ec.debut)}</div><button class="btn" style="background:var(--alerte)" data-a="hStop">ARRÊTER LA PÉRIODE</button></div>`
-     :`<h2>Démarrer une période</h2><div class="card tap" data-a="hChoix"><div class="row"><div class="grow"><div class="sub">Emploi / Activité à pointer</div><div class="t">📋 Choisir une activité (${S.heures.acts.length} disponibles)…</div></div><span>›</span></div></div>`}
-    <button class="btn sec2" data-a="hMan">+ Ajouter un pointage manuel (oubli)</button>
-    <h2 class="row"><span class="grow">Dernier pointage enregistré</span><button class="btn small sec2" data-a="hTab" data-v="donnees">Voir tout →</button></h2>
-    ${der?hLigne(der,false):'<div class="empty">Aucun pointage pour l’instant.</div>'}</div>`;
+    const chips=isStaff()?`<div class="card"><div class="sub" style="margin-bottom:8px">Pointer pour :</div><div class="pour">${salaries().map(u=>`<button class="chip ${qui===u.id?'on':''}" data-a="hPour" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div></div>`:'';
+    const bas=isStaff()?`<button class="btn sec2" data-a="hTab" data-v="donnees">⚙ Gérer</button>`:`<button class="btn small sec2" data-a="hTab" data-v="donnees" style="margin:10px auto 0;display:block">Mes heures</button>`;
+    const corps=ec?`<div class="card encours"><div class="sub">Période en cours${qui!==S.uid?' · '+esc(hNom(qui)):''}</div><div class="t" style="font-size:20px;margin:4px 0">${hIco(ec.act)} ${esc(ec.act)}</div><div class="sub">Démarré à ${hm(ec.debut)}</div><div class="chrono" id="hch" style="margin:12px 0 0">${hms(Date.now()-ec.debut)}</div><button class="btn" style="background:var(--alerte)" data-a="hStop">ARRÊTER</button></div>`
+     :`<div class="card"><div class="t">Bonjour ${esc(prenom(me().nom))} !</div><div class="sub">${qui===S.uid?'Prêt à démarrer ta journée ?':'Tu pointes pour '+esc(hNom(qui))+'.'}</div></div>
+      <div class="card tap" data-a="hChoix"><div class="row"><div class="grow"><div class="sub">Emploi / Activité à pointer (obligatoire)</div><div class="t">📋 Choisir une activité…</div></div><span>›</span></div></div>`;
+    return header('Gestion des heures')+`<div class="sec">${chips}${corps}${bas}</div>`;
+  }
+  if(tab==='reglages'&&isStaff()){
+    return header('Gestion des heures')+onglets+`<div class="sec"><h2>Activités proposées aux salariés</h2>
+    ${S.heures.acts.map((a,i)=>`<div class="card"><div class="row"><span class="grow t">${a.i} ${esc(a.n)}</span><button class="btn small sec2" data-a="hActDel" data-i="${i}">Supprimer</button></div></div>`).join('')||'<div class="empty">Aucune activité.</div>'}
+    <h2>Ajouter une activité</h2><div class="deux" style="grid-template-columns:70px minmax(0,1fr)"><input id="nico" value="📌" aria-label="Icône"><input id="nact" placeholder="Ex. Déneigement"></div><button class="btn" data-a="hActAdd">Ajouter</button></div>`;
   }
   const l=hFiltres(),tot=l.reduce((t,x)=>t+x.fin-x.debut,0);
   return header('Gestion des heures')+onglets+(isStaff()?`<div class="chips"><button class="chip ${!ui.hSal?'on':''}" data-a="hSal" data-id="">Tous</button>${salaries().map(u=>`<button class="chip ${ui.hSal===u.id?'on':''}" data-a="hSal" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div>`:'')+
@@ -381,9 +382,8 @@ function dessinFen(){
   if(!fen)return fermer();let h='';
   if(fen.t==='conf')h=`<h3>Confirmation</h3><p>${esc(fen.txt)}</p><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" style="background:var(--alerte)" data-a="fOk">Confirmer</button></div>`;
   if(fen.t==='copie')h=`<div class="row"><h3 class="grow">${esc(fen.titre)}</h3>${croix}</div><p class="sub">Copie ce texte et colle-le dans un tableur ou un fichier.</p><textarea id="ftxt" readonly style="min-height:200px;font:13px ui-monospace,monospace">${esc(fen.txt)}</textarea><button class="btn" data-a="fCopie">Copier</button>`;
-  if(fen.t==='act')h=`<div class="row"><h3 class="grow">Choix de l’activité</h3>${croix}</div><div class="sub">Salarié : ${esc(hNom(hQui()))}</div>
-    <div class="acts">${S.heures.acts.map((a,i)=>`<button data-a="hSel" data-i="${i}" class="${fen.sel===a.n?'on':''}">${a.i} ${esc(a.n)}</button>`).join('')}<button data-a="hNouv" style="border-style:dashed">＋ Nouvelle activité</button></div>
-    ${fen.nouv?`<label for="nact">Nouvelle activité (partagée)</label><div class="deux" style="grid-template-columns:70px minmax(0,1fr)"><input id="nico" value="📌" aria-label="Icône"><input id="nact" placeholder="Ex. Déneigement"></div><div class="btns"><button class="btn sec2" data-a="hNouvNon">Annuler</button><button class="btn ok" data-a="hNouvOk">Enregistrer</button></div>`:''}
+  if(fen.t==='act')h=`<div class="row"><h3 class="grow">Choix de l’activité</h3>${croix}</div>${isStaff()?`<div class="sub">Salarié : ${esc(hNom(hQui()))}</div>`:''}
+    <div class="acts">${S.heures.acts.map((a,i)=>`<button data-a="hSel" data-i="${i}" class="${fen.sel===a.n?'on':''}">${a.i} ${esc(a.n)}</button>`).join('')}</div>
     <div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="hGo" ${fen.sel?'':'disabled style="opacity:.5"'}>Démarrer</button></div>`;
   if(fen.t==='man'){const v=fen;h=`<div class="row"><h3 class="grow">Pointage manuel</h3>${croix}</div>
     <label for="ms">Salarié</label><select id="ms" ${isStaff()?'':'disabled'}>${(isStaff()?salaries():[me()]).map(u=>`<option value="${u.id}" ${v.sal===u.id?'selected':''}>${esc(prenom(u.nom))}</option>`).join('')}</select>
@@ -425,6 +425,8 @@ const HA={
   hTab(el){ui.hTab=el.dataset.v;render();window.scrollTo(0,0)},
   hPour(el){S.heures.pour=el.dataset.id;save();render()},
   hSal(el){ui.hSal=el.dataset.id;render()},
+  hActAdd(){const n=$('#nact').value.trim();if(!n)return toast('Indique un nom');if(S.heures.acts.some(a=>a.n===n))return toast('Cette activité existe déjà');S.heures.acts.push({i:$('#nico').value.trim()||'📌',n});log(`a ajouté l’activité « ${n} »`);save();render();toast('Activité ajoutée')},
+  hActDel(el){const a=S.heures.acts[+el.dataset.i];if(!a)return;ask(`Supprimer l’activité « ${a.n} » ? Les anciens pointages restent enregistrés.`,()=>{S.heures.acts.splice(+el.dataset.i,1);log(`a supprimé l’activité « ${a.n} »`);save();render()})},
   hChoix(){ouvrir({t:'act',sel:null})},
   hSel(el){fen.sel=S.heures.acts[+el.dataset.i].n;dessinFen()},
   hNouv(){fen.nouv=true;dessinFen();$('#nact').focus()},

@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bellevue">
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <title>Centre Bellevue – Gestion du centre et des heures </title>
 <meta name="claude:search" content="Prototype cliquable d'une appli de gestion d'un centre de vacances : connexion par e-mail et mot de passe, page Administrateur qui crée les comptes et coche les pages permises, entretien courant avec statuts et priorités modifiables, inventaire par bâtiment et par pièce, locations avec état des lieux d'entrée et de sortie pièce par pièce, et pointage des heures exportable en fichier tableur avec formules. Interface façon appli de téléphone aux tons bleu lac et vert pré. Données partagées entre téléphones via une base Supabase.">
 <style>
@@ -404,7 +404,7 @@ function dessinFen(){
     ${staff?'<div class="sub">Le staff autorisé a accès à tous les modules.</div>':'<div class="sub">Gestion des heures : le salarié ne voit que ses propres heures.</div>'}`}
     <div class="btns">${fen.id&&!adm?'<button class="btn danger" data-a="cSup">Supprimer</button>':''}<button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="cOk">Enregistrer</button></div>`}
   if(fen.t==='demande')h=`<div class="row"><h3 class="grow">Demander un accès</h3>${croix}</div><p class="sub">L’administrateur recevra ta demande et choisira les pages que tu peux ouvrir.</p>
-    <label for="d_nom">Prénom</label><input id="d_nom"><label for="d_mail">Adresse e-mail</label><input id="d_mail" type="email"><label for="d_mdp">Mot de passe choisi</label><input id="d_mdp" type="password">
+    <label for="d_nom">Prénom</label><input id="d_nom"><label for="d_mail">Adresse e-mail</label><input id="d_mail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false"><label for="d_mdp">Mot de passe choisi</label><input id="d_mdp" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="6 caractères minimum (visible)">
     <div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="demOk">Envoyer la demande</button></div>`;
   if(fen.t==='apercu'){const l=hFiltres().slice().sort((a,b)=>a.debut-b.debut).slice(0,6);h=`<div class="row"><h3 class="grow">Aperçu du fichier tableur</h3>${croix}</div><p class="sub">Onglet « Pointages » : la colonne Durée est une formule. Le fichier s’ouvre dans Google Sheets, Excel ou LibreOffice.</p>
     <div class="scroll"><table class="feuille"><tr><th></th><th>A Salarié</th><th>B Activité</th><th>C Date</th><th>D Début</th><th>E Fin</th><th>F Durée</th></tr>${l.map((x,i)=>`<tr><th>${i+2}</th><td>${esc(hNom(x.sal))}</td><td>${esc(x.act)}</td><td>${new Date(x.debut).toLocaleDateString('fr-FR')}</td><td>${hm(x.debut)}</td><td>${hm(x.fin)}</td><td class="f">=E${i+2}-D${i+2}</td></tr>`).join('')}<tr><th>…</th><td><b>TOTAL</b></td><td></td><td></td><td></td><td></td><td class="f">=SOMME(F2:F…)</td></tr></table></div>
@@ -533,8 +533,8 @@ function vLogin(){
   <svg viewBox="0 0 230 110" fill="#fff"><path d="M0 110 L50 40 L80 70 L120 20 L170 80 L200 55 L230 90 L230 110Z"/></svg></div>
   <div class="sec" style="margin-top:-40px;position:relative"><div class="card" style="padding:18px">
    <div class="t" style="font-size:19px">Se connecter</div>
-   <label for="l_mail">Adresse e-mail</label><input id="l_mail" type="email" autocomplete="username" placeholder="prenom@exemple.fr">
-   <label for="l_mdp">Mot de passe</label><input id="l_mdp" type="password" autocomplete="current-password">
+   <label for="l_mail">Adresse e-mail</label><input id="l_mail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="prenom@exemple.fr">
+   <label for="l_mdp">Mot de passe</label><input id="l_mdp" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="current-password"><label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" style="width:auto" onchange="document.getElementById('l_mdp').type=this.checked?'text':'password'"> Afficher le mot de passe</label>
    <div id="l_err" class="diff" style="color:var(--alerte)"></div>
    <button class="btn" data-a="connexion">Se connecter</button>
    <div style="text-align:center"><button class="lien" data-a="demande">Pas encore de compte ? Demander un accès</button></div></div>
@@ -783,7 +783,7 @@ const A={
   back,
   async connexion(){const m=$('#l_mail').value.trim().toLowerCase(),p=$('#l_mdp').value,err=$('#l_err');err.textContent='';
     if(!sb)return;const{data,error}=await sb.auth.signInWithPassword({email:m,password:p});
-    if(error){err.textContent='Adresse e-mail ou mot de passe incorrect.';return}
+    if(error){const t=error.message||'';err.textContent=/invalid login/i.test(t)?'Adresse e-mail ou mot de passe incorrect (ou compte inexistant).':/not confirmed/i.test(t)?'E-mail non confirmé : désactive « Confirm email » dans Supabase, puis recrée le compte.':'Erreur : '+t;return}
     const r=await charger(data.user.id);if(r!=='ok'){await sb.auth.signOut();err.textContent=r==='attente'?MSG_ATTENTE:'Compte introuvable.';return}
     ui=UI0();log('s’est connecté');save();render();window.scrollTo(0,0)},
   demande(){ouvrir({t:'demande'})},

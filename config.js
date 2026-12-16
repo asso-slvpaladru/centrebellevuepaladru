@@ -1,6 +1,4 @@
-// Remplace ces deux valeurs par celles de ton projet Supabase
-// (Project Settings > API : "Project URL" et clé "anon public").
 window.BELLEVUE_CONFIG = {
-  url: "https://VOTRE-PROJET.supabase.co",
-  key: "VOTRE-CLE-ANON-PUBLIQUE"
+  url: "https://bxliupqootvizfuosenh.supabase.co",
+  key: "sb_publishable_JGxlDN9H7xIlf2jWNXpa4A_r2pmDx2R"
 };

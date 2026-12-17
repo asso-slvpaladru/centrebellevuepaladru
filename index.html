@@ -302,7 +302,7 @@ function vHeures(){
     const ec=S.heures.enCours[qui];
     const chips=isStaff()?`<div class="card"><div class="sub" style="margin-bottom:8px">Pointer pour :</div><div class="pour">${salaries().map(u=>`<button class="chip ${qui===u.id?'on':''}" data-a="hPour" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div></div>`:'';
     const bas=isStaff()?`<button class="btn sec2" data-a="hTab" data-v="donnees">⚙ Gérer</button>`:`<button class="btn small sec2" data-a="hTab" data-v="donnees" style="margin:10px auto 0;display:block">Mes heures</button>`;
-    const corps=ec?`<div class="card encours"><div class="sub">Période en cours${qui!==S.uid?' · '+esc(hNom(qui)):''}</div><div class="t" style="font-size:20px;margin:4px 0">${hIco(ec.act)} ${esc(ec.act)}</div><div class="sub">Démarré à ${hm(ec.debut)}</div><div class="chrono" id="hch" style="margin:12px 0 0">${hms(Date.now()-ec.debut)}</div><div id="halerte" style="margin-top:10px">${hAlerte(Date.now()-ec.debut)}</div><div class="sub" style="margin:8px 0">Arrêt automatique à 23:59</div><button class="btn" style="background:var(--alerte)" data-a="hStop">ARRÊTER</button></div>`
+    const corps=ec?`<div class="card encours"><div class="sub">Période en cours${qui!==S.uid?' · '+esc(hNom(qui)):''}</div><div class="t" style="font-size:20px;margin:4px 0">${hIco(ec.act)} ${esc(ec.act)}</div><div class="sub">Démarré à ${hm(ec.debut)}</div><div class="chrono" id="hch" style="margin:12px 0 0">${hms(Date.now()-ec.debut)}</div><div id="halerte" style="margin-top:10px">${hAlerte(Date.now()-ec.debut,hTot(qui,minuit()))}</div><div class="sub" style="margin:8px 0">Arrêt automatique à 23:59</div><button class="btn" style="background:var(--alerte)" data-a="hStop">ARRÊTER</button></div>`
      :`<div class="card"><div class="t">Bonjour ${esc(prenom(me().nom))} !</div><div class="sub">${qui===S.uid?'Prêt à démarrer ta journée ?':'Tu pointes pour '+esc(hNom(qui))+'.'}</div></div>
       <div class="card tap" data-a="hChoix"><div class="row"><div class="grow"><div class="sub">Emploi / Activité à pointer (obligatoire)</div><div class="t">📋 Choisir une activité…</div></div><span>›</span></div></div>`;
     return header('Gestion des heures')+`<div class="sec">${chips}${corps}${bas}</div>`;
@@ -425,7 +425,7 @@ function calc(){const a=$('#m1'),b=$('#m2'),c=$('#mc');if(!a||!b||!c)return;cons
 function hCsv(){const l=hFiltres().map(x=>({salarie:hNom(x.sal),activite:x.act,date:new Date(x.debut).toLocaleDateString('fr-FR'),debut:hm(x.debut),fin:hm(x.fin),duree:hms(x.fin-x.debut)}));
   return ['Salarié;Activité;Date;Début;Fin;Durée',...l.map(o=>Object.values(o).map(v=>/[;"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join(';'))].join('\n')}
 const ALR={};
-const hAlerte=d=>d>=9*36e5?'<div class="info" style="background:#f8dcd5;color:var(--alerte)">⚠ 9 h de pointage atteintes : pense à arrêter ta période.</div>':d>=4*36e5?'<div class="info" style="background:#fbebd2;color:#a8610d">⏱ 4 h de travail : pense à faire une pause.</div>':'';
+const hAlerte=(d,j)=>d>=8*36e5?'<div class="info" style="background:#f8dcd5;color:var(--alerte)">⚠ 8 h atteintes sur cette période : pense à arrêter.</div>':j>=8*36e5?'<div class="info" style="background:#f8dcd5;color:var(--alerte)">⚠ 8 h cumulées aujourd’hui : pense à arrêter.</div>':d>=4*36e5?'<div class="info" style="background:#fbebd2;color:#a8610d">⏱ 4 h de travail : pense à faire une pause.</div>':'';
 function hVerif(){
   if(!S.uid)return;const H=S.heures,m=minuit();let ch=false;
   Object.keys(H.enCours).forEach(q=>{const ec=H.enCours[q];if(!ec||ec.debut>=m)return;
@@ -434,12 +434,14 @@ function hVerif(){
     delete H.enCours[q];ch=true;log(`période « ${ec.act} » arrêtée automatiquement à 23:59 (${hNom(q)})`);if(q===S.uid)ui.astre=ec.act});
   const ec=H.enCours[S.uid];
   if(ec){const d=Date.now()-ec.debut,k=S.uid+ec.debut;
-    if(d>=9*36e5&&!ALR[k+9]){ALR[k+9]=1;toast('⚠ 9 h de pointage atteintes');navigator.vibrate&&navigator.vibrate([300,150,300])}
+    const j=hTot(S.uid,minuit()),kj=S.uid+'j'+minuit();
+    if(d>=8*36e5&&!ALR[k+8]){ALR[k+8]=1;toast('⚠ 8 h atteintes sur cette période');navigator.vibrate&&navigator.vibrate([300,150,300])}
+    else if(j>=8*36e5&&!ALR[kj]){ALR[kj]=1;toast('⚠ 8 h cumulées aujourd’hui');navigator.vibrate&&navigator.vibrate([300,150,300])}
     else if(d>=4*36e5&&!ALR[k+4]){ALR[k+4]=1;toast('⏱ 4 h de travail : pense à une pause');navigator.vibrate&&navigator.vibrate(200)}}
   if(ch){save();if(ui.route==='heures')render()}
   if(ui.astre&&!fen){const a=ui.astre;ui.astre=null;ouvrir({t:'astre',act:a})}}
 function tic(){try{hVerif()}catch(e){}
-  if(!me()||ui.route!=='heures'||(ui.hTab||'pointer')!=='pointer')return;{const q=hQui(),ec=S.heures.enCours[q],al=$('#halerte');if(al&&ec)al.innerHTML=hAlerte(Date.now()-ec.debut)}const q=hQui(),ec=S.heures.enCours[q];const c=$('#hch');if(c&&ec)c.textContent=hms(Date.now()-ec.debut);const t=$('#htot');if(t&&q)t.textContent=hms(hTot(q,minuit()))}
+  if(!me()||ui.route!=='heures'||(ui.hTab||'pointer')!=='pointer')return;{const q=hQui(),ec=S.heures.enCours[q],al=$('#halerte');if(al&&ec)al.innerHTML=hAlerte(Date.now()-ec.debut,hTot(q,minuit()))}const q=hQui(),ec=S.heures.enCours[q];const c=$('#hch');if(c&&ec)c.textContent=hms(Date.now()-ec.debut);const t=$('#htot');if(t&&q)t.textContent=hms(hTot(q,minuit()))}
 function majDrive(){S.drive.maj=Date.now();log(`a mis à jour le fichier « ${S.drive.fichier} » du Drive`);save()}
 const HA={
   fermer,

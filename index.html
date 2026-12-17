@@ -292,7 +292,7 @@ const hQui=()=>{if(!isStaff())return S.uid;const l=salaries();if(S.heures.pour&&
 const hTot=(id,depuis)=>{const H=S.heures,ec=H.enCours[id];return H.pts.filter(x=>x.sal===id&&x.debut>=depuis).reduce((t,x)=>t+x.fin-x.debut,0)+(ec&&ec.debut>=depuis?Date.now()-ec.debut:0)};
 function hInfo(){if(!isStaff()){const ec=S.heures.enCours[S.uid];return ec?'Ta période est en cours':'Pointer ma période de travail'}const n=Object.keys(S.heures.enCours).length;return n?`${n} période${n>1?'s':''} en cours dans l’équipe`:'Pointer une période de travail'}
 function hFiltres(){const sal=isStaff()?ui.hSal:S.uid;return S.heures.pts.filter(x=>(!sal||x.sal===sal)&&(!ui.hAct||x.act===ui.hAct)).sort((a,b)=>b.debut-a.debut)}
-function hLigne(x,sup){return `<div class="card"><div class="row"><div class="grow"><div class="t">${hIco(x.act)} ${esc(x.act)}</div><div class="sub">${esc(hNom(x.sal))} · ${hJour(x.debut)} · ${hm(x.debut)} → ${hm(x.fin)}${x.manuel?' · manuel':''}</div></div><span class="badge">${hms(x.fin-x.debut).slice(0,5)}</span>${sup?`<button class="btn small sec2" data-a="hSup" data-id="${x.id}" aria-label="Supprimer">✕</button>`:''}</div></div>`}
+function hLigne(x,sup){return `<div class="card"><div class="row"><div class="grow"><div class="t">${hIco(x.act)} ${esc(x.act)}</div><div class="sub">${esc(hNom(x.sal))} · ${hJour(x.debut)} · ${hm(x.debut)} → ${hm(x.fin)}${x.manuel?' · manuel':''}${x.auto?' · arrêt auto 23:59':''}${x.modif?' · modifié':''}</div></div><span class="badge">${hms(x.fin-x.debut).slice(0,5)}</span><button class="btn small sec2" data-a="hEdit" data-id="${x.id}" aria-label="Modifier">✎</button>${sup?`<button class="btn small sec2" data-a="hSup" data-id="${x.id}" aria-label="Supprimer">✕</button>`:''}</div></div>`}
 function vHeures(){
   const tab=ui.hTab||'pointer';
   const onglets=`<div class="onglets"><button data-a="hTab" data-v="pointer">‹ Pointer</button><button data-a="hTab" data-v="donnees" class="${tab==='donnees'||(tab==='reglages'&&!isStaff())?'on':''}">${isStaff()?'Données':'Mes heures'}</button>${isStaff()?`<button data-a="hTab" data-v="reglages" class="${tab==='reglages'?'on':''}">Réglages</button>`:''}</div>`;
@@ -302,7 +302,7 @@ function vHeures(){
     const ec=S.heures.enCours[qui];
     const chips=isStaff()?`<div class="card"><div class="sub" style="margin-bottom:8px">Pointer pour :</div><div class="pour">${salaries().map(u=>`<button class="chip ${qui===u.id?'on':''}" data-a="hPour" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div></div>`:'';
     const bas=isStaff()?`<button class="btn sec2" data-a="hTab" data-v="donnees">⚙ Gérer</button>`:`<button class="btn small sec2" data-a="hTab" data-v="donnees" style="margin:10px auto 0;display:block">Mes heures</button>`;
-    const corps=ec?`<div class="card encours"><div class="sub">Période en cours${qui!==S.uid?' · '+esc(hNom(qui)):''}</div><div class="t" style="font-size:20px;margin:4px 0">${hIco(ec.act)} ${esc(ec.act)}</div><div class="sub">Démarré à ${hm(ec.debut)}</div><div class="chrono" id="hch" style="margin:12px 0 0">${hms(Date.now()-ec.debut)}</div><button class="btn" style="background:var(--alerte)" data-a="hStop">ARRÊTER</button></div>`
+    const corps=ec?`<div class="card encours"><div class="sub">Période en cours${qui!==S.uid?' · '+esc(hNom(qui)):''}</div><div class="t" style="font-size:20px;margin:4px 0">${hIco(ec.act)} ${esc(ec.act)}</div><div class="sub">Démarré à ${hm(ec.debut)}</div><div class="chrono" id="hch" style="margin:12px 0 0">${hms(Date.now()-ec.debut)}</div><div id="halerte" style="margin-top:10px">${hAlerte(Date.now()-ec.debut)}</div><div class="sub" style="margin:8px 0">Arrêt automatique à 23:59</div><button class="btn" style="background:var(--alerte)" data-a="hStop">ARRÊTER</button></div>`
      :`<div class="card"><div class="t">Bonjour ${esc(prenom(me().nom))} !</div><div class="sub">${qui===S.uid?'Prêt à démarrer ta journée ?':'Tu pointes pour '+esc(hNom(qui))+'.'}</div></div>
       <div class="card tap" data-a="hChoix"><div class="row"><div class="grow"><div class="sub">Emploi / Activité à pointer (obligatoire)</div><div class="t">📋 Choisir une activité…</div></div><span>›</span></div></div>`;
     return header('Gestion des heures')+`<div class="sec">${chips}${corps}${bas}</div>`;
@@ -314,12 +314,11 @@ function vHeures(){
   }
   const l=hFiltres(),tot=l.reduce((t,x)=>t+x.fin-x.debut,0);
   return header('Gestion des heures')+onglets+(isStaff()?`<div class="chips"><button class="chip ${!ui.hSal?'on':''}" data-a="hSal" data-id="">Tous</button>${salaries().map(u=>`<button class="chip ${ui.hSal===u.id?'on':''}" data-a="hSal" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div>`:'')+
-  `<div class="sec" style="padding-top:6px"><select id="hfa" aria-label="Activité"><option value="">Toutes les activités</option>${S.heures.acts.map(a=>`<option ${ui.hAct===a.n?'selected':''}>${esc(a.n)}</option>`).join('')}</select>
+  `<div class="sec" style="padding-top:6px"><button class="btn" data-a="hMan" style="margin-bottom:12px">＋ Ajouter un pointage</button><select id="hfa" aria-label="Activité"><option value="">Toutes les activités</option>${S.heures.acts.map(a=>`<option ${ui.hAct===a.n?'selected':''}>${esc(a.n)}</option>`).join('')}</select>
   <div class="tot" style="margin-top:10px"><div><b>Total heures sélectionnées</b><div style="font-size:13px;opacity:.85">${isStaff()?(ui.hSal?esc(hNom(ui.hSal)):'Tous les salariés'):esc(prenom(me().nom))} · ${l.length} pointage${l.length>1?'s':''}</div></div><span class="chrono">${hms(tot)}</span></div>
-  <div class="card"><div class="t">📊 Fichier tableur avec formules</div><div class="sub">Onglet « Pointages » (durée = fin − début) et onglet « Récapitulatif » (totaux par salarié et par activité). Les formules restent actives : si tu corriges une heure après téléchargement, les totaux se recalculent.${isStaff()?'':' Le fichier ne contient que tes heures.'}</div>
-   <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" data-a="hXlsx">⬇ Télécharger (.xlsx)</button>${isStaff()?'<button class="btn small sec2" data-a="hDrive">☁️ Mettre à jour dans le Drive</button>':''}<button class="btn small sec2" data-a="hApercu">Aperçu</button><button class="btn small sec2" data-a="hEx">Copier (CSV)</button></div></div>
+  <div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap"><button class="btn small sec2" data-a="hApercu">📄 Aperçu</button>${isAdmin()?'<button class="btn small" data-a="hXlsx">⬇ Télécharger</button><button class="btn small sec2" data-a="hDrive">☁️ Mettre à jour</button>':''}</div>
   ${l.length?l.map(x=>hLigne(x,isStaff())).join(''):'<div class="empty">Aucun pointage pour ce filtre.</div>'}
-  <button class="btn sec2" data-a="hMan">+ Ajouter un pointage manuel</button></div>`;
+</div>`;
 }
 
 /* ---------- fichier tableur .xlsx (formules), sans bibliothèque ---------- */
@@ -385,11 +384,12 @@ function dessinFen(){
   if(fen.t==='act')h=`<div class="row"><h3 class="grow">Choix de l’activité</h3>${croix}</div>${isStaff()?`<div class="sub">Salarié : ${esc(hNom(hQui()))}</div>`:''}
     <div class="acts">${S.heures.acts.map((a,i)=>`<button data-a="hSel" data-i="${i}" class="${fen.sel===a.n?'on':''}">${a.i} ${esc(a.n)}</button>`).join('')}</div>
     <div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="hGo" ${fen.sel?'':'disabled style="opacity:.5"'}>Démarrer</button></div>`;
-  if(fen.t==='man'){const v=fen;h=`<div class="row"><h3 class="grow">Pointage manuel</h3>${croix}</div>
+  if(fen.t==='astre')h=`<h3>Période arrêtée à 23:59</h3><p>Ta période « ${esc(fen.act)} » a été arrêtée automatiquement à minuit. Es-tu d’astreinte ? Une nouvelle période peut démarrer pour la nouvelle journée.</p><div class="btns"><button class="btn sec2" data-a="astreNon">Non, terminé</button><button class="btn" data-a="astreOui">Oui, nouvelle période</button></div>`;
+  if(fen.t==='man'){const v=fen;h=`<div class="row"><h3 class="grow">${v.pid?'Modifier le pointage':'Ajouter un pointage'}</h3>${croix}</div>
     <label for="ms">Salarié</label><select id="ms" ${isStaff()?'':'disabled'}>${(isStaff()?salaries():[me()]).map(u=>`<option value="${u.id}" ${v.sal===u.id?'selected':''}>${esc(prenom(u.nom))}</option>`).join('')}</select>
-    <label for="ma">Activité</label><select id="ma">${S.heures.acts.map(a=>`<option>${esc(a.n)}</option>`).join('')}</select>
+    <label for="ma">Activité</label><select id="ma">${(v.act&&!S.heures.acts.some(a=>a.n===v.act)?[{n:v.act}]:[]).concat(S.heures.acts).map(a=>`<option ${v.act===a.n?'selected':''}>${esc(a.n)}</option>`).join('')}</select>
     <label for="md">Date</label><input id="md" type="date" value="${v.date}">
-    <div class="deux"><div><label for="m1">Heure début</label><input id="m1" type="time" value="08:00"></div><div><label for="m2">Heure fin</label><input id="m2" type="time" value="09:00"></div></div>
+    <div class="deux"><div><label for="m1">Heure début</label><input id="m1" type="time" value="${v.d1||'08:00'}"></div><div><label for="m2">Heure fin</label><input id="m2" type="time" value="${v.d2||'09:00'}"></div></div>
     <div class="calc" id="mc"></div><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="hManOk">Enregistrer</button></div>`}
   if(fen.t==='liste'){const nm=fen.k==='statuts'?'statut':'priorité';h=`<div class="row"><h3 class="grow">Nouveau${fen.k==='statuts'?'':'lle'} ${nm}</h3>${croix}</div><p class="sub">Elle s’ajoute au menu déroulant pour toute l’équipe.</p>
     <label for="lval">Nom</label><input id="lval" placeholder="${fen.k==='statuts'?'Ex. En attente de pièce':'Ex. Sécurité'}"><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn ok" data-a="listeOk">Ajouter</button></div>`}
@@ -406,9 +406,17 @@ function dessinFen(){
   if(fen.t==='demande')h=`<div class="row"><h3 class="grow">Demander un accès</h3>${croix}</div><p class="sub">L’administrateur recevra ta demande et choisira les pages que tu peux ouvrir.</p>
     <label for="d_nom">Prénom</label><input id="d_nom"><label for="d_mail">Adresse e-mail</label><input id="d_mail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false"><label for="d_mdp">Mot de passe choisi</label><input id="d_mdp" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="6 caractères minimum (visible)">
     <div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="demOk">Envoyer la demande</button></div>`;
-  if(fen.t==='apercu'){const l=hFiltres().slice().sort((a,b)=>a.debut-b.debut).slice(0,6);h=`<div class="row"><h3 class="grow">Aperçu du fichier tableur</h3>${croix}</div><p class="sub">Onglet « Pointages » : la colonne Durée est une formule. Le fichier s’ouvre dans Google Sheets, Excel ou LibreOffice.</p>
-    <div class="scroll"><table class="feuille"><tr><th></th><th>A Salarié</th><th>B Activité</th><th>C Date</th><th>D Début</th><th>E Fin</th><th>F Durée</th></tr>${l.map((x,i)=>`<tr><th>${i+2}</th><td>${esc(hNom(x.sal))}</td><td>${esc(x.act)}</td><td>${new Date(x.debut).toLocaleDateString('fr-FR')}</td><td>${hm(x.debut)}</td><td>${hm(x.fin)}</td><td class="f">=E${i+2}-D${i+2}</td></tr>`).join('')}<tr><th>…</th><td><b>TOTAL</b></td><td></td><td></td><td></td><td></td><td class="f">=SOMME(F2:F…)</td></tr></table></div>
-    <p class="sub" style="margin-top:12px">Onglet « Récapitulatif » : total par salarié <span class="f" style="font-family:ui-monospace,monospace">=SOMME.SI(Pointages!A:A;A2;Pointages!F:F)</span>, puis en heures décimales (×24), et le même total par activité.</p><button class="btn" data-a="hXlsx">⬇ Télécharger (.xlsx)</button>`}
+  if(fen.t==='apercu'){const l=hFiltres().slice().sort((a,b)=>a.debut-b.debut),tot=l.reduce((t,x)=>t+x.fin-x.debut,0),aff=isStaff()&&!ui.hSal,qui=isStaff()?(ui.hSal?hNom(ui.hSal):'Tous les salariés'):prenom(me().nom);
+    const hh=ms=>{const m=Math.round(ms/6e4);return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')},td='style="padding:5px 6px;border-bottom:1px solid #ddd"';
+    h=`<div class="row"><h3 class="grow">Aperçu</h3>${croix}</div>
+    <div style="background:#fff;border:1px solid #cfcfcf;border-radius:4px;padding:18px 14px;font-family:Georgia,serif;color:#222;max-height:60vh;overflow:auto">
+    <div style="font-size:11px;letter-spacing:.1em;color:#666">CENTRE BELLEVUE · PALADRU</div>
+    <div style="font-size:20px;font-weight:700;margin:4px 0 2px">Relevé de pointage</div>
+    <div style="font-size:12px;color:#555;margin-bottom:14px">${esc(qui)}${ui.hAct?' · '+esc(ui.hAct):''} · édité le ${new Date().toLocaleDateString('fr-FR')}</div>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="text-align:left;border-bottom:2px solid #222"><th style="padding:5px 6px">Date</th>${aff?'<th style="padding:5px 6px">Salarié</th>':''}<th style="padding:5px 6px">Activité</th><th style="padding:5px 6px">Début</th><th style="padding:5px 6px">Fin</th><th style="padding:5px 6px;text-align:right">Durée</th></tr>
+    ${l.map(x=>`<tr><td ${td}>${new Date(x.debut).toLocaleDateString('fr-FR')}</td>${aff?`<td ${td}>${esc(prenom(hNom(x.sal)))}</td>`:''}<td ${td}>${esc(x.act)}</td><td ${td}>${hm(x.debut)}</td><td ${td}>${hm(x.fin)}</td><td ${td} align="right">${hh(x.fin-x.debut)}</td></tr>`).join('')||'<tr><td colspan="6" style="padding:12px 6px;color:#777">Aucun pointage.</td></tr>'}
+    <tr style="font-weight:700"><td colspan="${aff?5:4}" style="padding:8px 6px;border-top:2px solid #222">Total</td><td style="padding:8px 6px;border-top:2px solid #222;text-align:right">${hh(tot)}</td></tr></table></div>
+    <div class="btns"><button class="btn sec2" data-a="fermer">Fermer</button></div>`}
   $('#calque').innerHTML=`<div class="fond"><div class="fen" role="dialog" aria-modal="true">${h}</div></div>`;
   if(fen.t==='man')calc();
   const fc=$('#lval')||$('#d_nom');if(fc)fc.focus();
@@ -416,7 +424,22 @@ function dessinFen(){
 function calc(){const a=$('#m1'),b=$('#m2'),c=$('#mc');if(!a||!b||!c)return;const[x,y]=a.value.split(':').map(Number),[z,w]=b.value.split(':').map(Number);const n=(z*60+w)-(x*60+y);c.textContent=n>0?`Durée calculée : ${String(n/60|0).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`:'L’heure de fin doit suivre l’heure de début.'}
 function hCsv(){const l=hFiltres().map(x=>({salarie:hNom(x.sal),activite:x.act,date:new Date(x.debut).toLocaleDateString('fr-FR'),debut:hm(x.debut),fin:hm(x.fin),duree:hms(x.fin-x.debut)}));
   return ['Salarié;Activité;Date;Début;Fin;Durée',...l.map(o=>Object.values(o).map(v=>/[;"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join(';'))].join('\n')}
-function tic(){if(!me()||ui.route!=='heures'||(ui.hTab||'pointer')!=='pointer')return;const q=hQui(),ec=S.heures.enCours[q];const c=$('#hch');if(c&&ec)c.textContent=hms(Date.now()-ec.debut);const t=$('#htot');if(t&&q)t.textContent=hms(hTot(q,minuit()))}
+const ALR={};
+const hAlerte=d=>d>=9*36e5?'<div class="info" style="background:#f8dcd5;color:var(--alerte)">⚠ 9 h de pointage atteintes : pense à arrêter ta période.</div>':d>=4*36e5?'<div class="info" style="background:#fbebd2;color:#a8610d">⏱ 4 h de travail : pense à faire une pause.</div>':'';
+function hVerif(){
+  if(!S.uid)return;const H=S.heures,m=minuit();let ch=false;
+  Object.keys(H.enCours).forEach(q=>{const ec=H.enCours[q];if(!ec||ec.debut>=m)return;
+    const f=new Date(ec.debut);f.setHours(23,59,59,999);const id='auto-'+q+'-'+ec.debut;
+    if(!H.pts.some(p=>p.id===id))H.pts.push({id,sal:q,act:ec.act,debut:ec.debut,fin:f.getTime(),auto:true});
+    delete H.enCours[q];ch=true;log(`période « ${ec.act} » arrêtée automatiquement à 23:59 (${hNom(q)})`);if(q===S.uid)ui.astre=ec.act});
+  const ec=H.enCours[S.uid];
+  if(ec){const d=Date.now()-ec.debut,k=S.uid+ec.debut;
+    if(d>=9*36e5&&!ALR[k+9]){ALR[k+9]=1;toast('⚠ 9 h de pointage atteintes');navigator.vibrate&&navigator.vibrate([300,150,300])}
+    else if(d>=4*36e5&&!ALR[k+4]){ALR[k+4]=1;toast('⏱ 4 h de travail : pense à une pause');navigator.vibrate&&navigator.vibrate(200)}}
+  if(ch){save();if(ui.route==='heures')render()}
+  if(ui.astre&&!fen){const a=ui.astre;ui.astre=null;ouvrir({t:'astre',act:a})}}
+function tic(){try{hVerif()}catch(e){}
+  if(!me()||ui.route!=='heures'||(ui.hTab||'pointer')!=='pointer')return;{const q=hQui(),ec=S.heures.enCours[q],al=$('#halerte');if(al&&ec)al.innerHTML=hAlerte(Date.now()-ec.debut)}const q=hQui(),ec=S.heures.enCours[q];const c=$('#hch');if(c&&ec)c.textContent=hms(Date.now()-ec.debut);const t=$('#htot');if(t&&q)t.textContent=hms(hTot(q,minuit()))}
 function majDrive(){S.drive.maj=Date.now();log(`a mis à jour le fichier « ${S.drive.fichier} » du Drive`);save()}
 const HA={
   fermer,
@@ -434,13 +457,17 @@ const HA={
   hNouvOk(){const n=$('#nact').value.trim();if(!n)return toast('Indique un nom');if(!S.heures.acts.some(a=>a.n===n))S.heures.acts.push({i:$('#nico').value.trim()||'📌',n});fen.sel=n;fen.nouv=false;log(`a ajouté l’activité « ${n} »`);save();dessinFen();toast('Activité ajoutée pour tous')},
   hGo(){if(!fen.sel)return;const q=hQui();S.heures.enCours[q]={act:fen.sel,debut:Date.now()};log(`a démarré « ${fen.sel} » pour ${hNom(q)}`);save();fermer();render();toast('Période démarrée')},
   hStop(){const q=hQui(),ec=S.heures.enCours[q];ask(`Arrêter la période « ${ec.act} » de ${hNom(q)} ?`,()=>{S.heures.pts.push({id:uid(),sal:q,act:ec.act,debut:ec.debut,fin:Date.now()});delete S.heures.enCours[q];log(`a arrêté « ${ec.act} » pour ${hNom(q)}`);if(S.drive.auto)majDrive();save();render();toast('Période enregistrée')})},
+  hEdit(el){const x=S.heures.pts.find(p=>p.id===el.dataset.id);if(!x)return;const p=n=>String(n).padStart(2,'0'),d=new Date(x.debut),e=new Date(x.fin);
+    ouvrir({t:'man',pid:x.id,sal:x.sal,act:x.act,date:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`,d1:`${p(d.getHours())}:${p(d.getMinutes())}`,d2:`${p(e.getHours())}:${p(e.getMinutes())}`})},
+  astreOui(){S.heures.enCours[S.uid]={act:fen.act,debut:minuit()};log(`astreinte : nouvelle période « ${fen.act} » depuis 00:00`);save();fermer();render();toast('Nouvelle période démarrée')},
+  astreNon(){fermer()},
   hMan(){const d=new Date(),p=x=>String(x).padStart(2,'0');ouvrir({t:'man',sal:hQui(),date:`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`})},
-  hManOk(){const dt=$('#md').value,deb=new Date(dt+'T'+$('#m1').value).getTime(),fin=new Date(dt+'T'+$('#m2').value).getTime();if(!(fin>deb))return calc();const sal=isStaff()?$('#ms').value:S.uid,act=$('#ma').value;S.heures.pts.push({id:uid(),sal,act,debut:deb,fin,manuel:true});log(`a ajouté un pointage manuel pour ${hNom(sal)}`);if(S.drive.auto)majDrive();save();fermer();render();toast('Pointage enregistré')},
+  hManOk(){const dt=$('#md').value,deb=new Date(dt+'T'+$('#m1').value).getTime(),fin=new Date(dt+'T'+$('#m2').value).getTime();if(!(fin>deb))return calc();const sal=isStaff()?$('#ms').value:S.uid,act=$('#ma').value;if(fen.pid){const x=S.heures.pts.find(p=>p.id===fen.pid);if(x){x.act=act;x.debut=deb;x.fin=fin;x.modif=true}log(`a modifié un pointage de ${hNom(sal)}`)}else{S.heures.pts.push({id:uid(),sal,act,debut:deb,fin,manuel:true});log(`a ajouté un pointage manuel pour ${hNom(sal)}`)}if(S.drive.auto)majDrive();save();fermer();render();toast('Pointage enregistré')},
   hSup(el){if(!isStaff())return;const x=S.heures.pts.find(p=>p.id===el.dataset.id);ask(`Supprimer le pointage « ${x.act} » de ${hNom(x.sal)} ?`,()=>{S.heures.pts=S.heures.pts.filter(p=>p!==x);save();render()})},
   hEx(){copieFen('Export CSV',hCsv())},
   hApercu(){ouvrir({t:'apercu'})},
-  hXlsx(){telecharger(nomFichier(),hClasseur())},
-  hDrive(){majDrive();render();toast(`« ${S.drive.fichier} » mis à jour dans le Drive (simulé)`)}
+  hXlsx(){if(!isAdmin())return;telecharger(nomFichier(),hClasseur())},
+  hDrive(){if(!isAdmin())return;majDrive();render();toast(`« ${S.drive.fichier} » mis à jour dans le Drive (simulé)`)}
 };
 
 /* ---------- utilitaires ---------- */

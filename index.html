@@ -782,6 +782,8 @@ function vAdmin(){
   ${att.length?`<h2>Demandes en attente (${att.length})</h2>${att.map(carte).join('')}`:''}
   <h2 class="row"><span class="grow">Comptes autorisés</span><button class="btn small" data-a="newCompte">＋ Créer un compte</button></h2>
   ${act.map(carte).join('')}
+  <h2>Inventaire (fichier Sheets)</h2><div class="info">Exporte l’inventaire, modifie-le dans Google Sheets (Fichier > Télécharger > .xlsx), puis réimporte-le : un aperçu des changements s’affiche avant application.</div>
+  <div class="row" style="gap:8px;margin:8px 0"><button class="btn small sec2" data-a="invExp">⬇ Exporter</button><button class="btn small" data-a="invImp">⬆ Importer</button></div>
   <h2>Menus de l’entretien courant</h2>${liste('statuts','Statuts')}${liste('prios','Priorités')}
   <h2>Fichier Sheets du pointage</h2>
   <div class="card"><div class="t">📊 ${esc(S.drive.fichier)}</div><div class="sub">Dossier : ${esc(S.drive.dossier)}</div>
@@ -792,8 +794,6 @@ function vAdmin(){
    <div class="sub" style="margin-top:8px">Le fichier se télécharge au format .xlsx (formules incluses) ; l’envoi automatique vers Google Drive n’est pas encore branché.</div></div>
   <h2>Journal d’activité</h2>
   ${S.activity.length?S.activity.slice(0,12).map(a=>`<div class="com"><b>${esc(a.u)}</b> · ${esc(a.txt)}<br><span class="sub">${new Date(a.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>`).join(''):'<div class="sub">Aucune action pour l’instant.</div>'}
-  <h2>Inventaire (fichier Sheets)</h2><div class="info">Exporte l’inventaire, modifie-le dans Google Sheets (Fichier > Télécharger > .xlsx), puis réimporte-le : un aperçu des changements s’affiche avant application.</div>
-  <div class="row" style="gap:8px;margin:8px 0"><button class="btn small sec2" data-a="invExp">⬇ Exporter</button><button class="btn small" data-a="invImp">⬆ Importer</button></div>
   <h2>Sauvegarde</h2>
   <button class="btn sec2" data-a="export">⬇ Exporter les données (texte à copier)</button></div>`;
 }

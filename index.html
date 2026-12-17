@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bellevue">
 <script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
 <title>Centre Bellevue – Gestion du centre et des heures </title>
 <meta name="claude:search" content="Prototype cliquable d'une appli de gestion d'un centre de vacances : connexion par e-mail et mot de passe, page Administrateur qui crée les comptes et coche les pages permises, entretien courant avec statuts et priorités modifiables, inventaire par bâtiment et par pièce, locations avec état des lieux d'entrée et de sortie pièce par pièce, et pointage des heures exportable en fichier tableur avec formules. Interface façon appli de téléphone aux tons bleu lac et vert pré. Données partagées entre téléphones via une base Supabase.">
@@ -127,7 +128,7 @@ canvas.sig{width:100%;height:150px;border:2px dashed var(--ligne);border-radius:
    ===================================================== */
 const BAT = {BUZANCE:'Pierre Buzance',ROSEAU:'Le Roseau',CHALET:'Le Chalet',LE_95:'Le 95',EXT:'Extérieur'};
 const PFX = {BUZ:'BUZANCE',ROS:'ROSEAU',CHA:'CHALET',B95:'LE_95',EXT:'EXT'};
-const ETATS = ['Neuf','Bon','Usé','À remplacer','Manquant'];
+const ETATS = ['Normal','Moyen','Vétuste','HS'];
 const CATS = ['Mobilier','Literie','Linge','Sanitaire','Électroménager','Équipement cuisine','Ustensiles de cuisine','Vaisselle','Équipement technique','Matériel d’entretien','Informatique','Autre'];
 const ICATS = ['Plomberie','Électricité','Menuiserie','Peinture et murs','Entretien','Autre'];
 const NATURES = ['Travaux','Panne','Nettoyage','Autre'];
@@ -384,6 +385,7 @@ function dessinFen(){
   if(fen.t==='act')h=`<div class="row"><h3 class="grow">Choix de l’activité</h3>${croix}</div>${isStaff()?`<div class="sub">Salarié : ${esc(hNom(hQui()))}</div>`:''}
     <div class="acts">${S.heures.acts.map((a,i)=>`<button data-a="hSel" data-i="${i}" class="${fen.sel===a.n?'on':''}">${a.i} ${esc(a.n)}</button>`).join('')}</div>
     <div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="hGo" ${fen.sel?'':'disabled style="opacity:.5"'}>Démarrer</button></div>`;
+  if(fen.t==='invprev'){const r=fen.res;h=`<h3>Importer l’inventaire</h3><p>${r.pcs.length} pièces · ${r.arts.length} articles</p><ul><li>${r.ajout} ajouté(s)</li><li>${r.modif} modifié(s)</li><li style="${r.sup>r.arts.length*0.2?'color:var(--alerte);font-weight:700':''}">${r.sup} supprimé(s)</li></ul><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="invOk">Appliquer</button></div>`}
   if(fen.t==='astre')h=`<h3>Période arrêtée à 23:59</h3><p>Ta période « ${esc(fen.act)} » a été arrêtée automatiquement à minuit. Es-tu d’astreinte ? Une nouvelle période peut démarrer pour la nouvelle journée.</p><div class="btns"><button class="btn sec2" data-a="astreNon">Non, terminé</button><button class="btn" data-a="astreOui">Oui, nouvelle période</button></div>`;
   if(fen.t==='man'){const v=fen;h=`<div class="row"><h3 class="grow">${v.pid?'Modifier le pointage':'Ajouter un pointage'}</h3>${croix}</div>
     <label for="ms">Salarié</label><select id="ms" ${isStaff()?'':'disabled'}>${(isStaff()?salaries():[me()]).map(u=>`<option value="${u.id}" ${v.sal===u.id?'selected':''}>${esc(prenom(u.nom))}</option>`).join('')}</select>
@@ -440,6 +442,17 @@ function hVerif(){
     else if(d>=4*36e5&&!ALR[k+4]){ALR[k+4]=1;toast('⏱ 4 h de travail : pense à une pause');navigator.vibrate&&navigator.vibrate(200)}}
   if(ch){save();if(ui.route==='heures')render()}
   if(ui.astre&&!fen){const a=ui.astre;ui.astre=null;ouvrir({t:'astre',act:a})}}
+function lireInv(f){if(!f||!window.XLSX)return toast('Lecture impossible');const fr=new FileReader();
+  fr.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array'}),rows=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:''});
+    const P=rows('Pièces'),A=rows('Articles');if(!P.length||!A.length)throw 0;const T=v=>String(v==null?'':v).trim();
+    const pcs=P.filter(r=>T(r['ID pièce'])).map(r=>{const id=T(r['ID pièce']);return{id,bat:batOf(id),batn:T(r['Bâtiment']),niveau:T(r['Niveau']),nom:T(r['Pièce']),ob:+r['Ordre bât.']||0,on:+r['Ordre niveau']||0,op:+r['Ordre pièce']||0,usage:USAGES.includes(T(r['Usage']))?T(r['Usage']):'Complet'}});
+    pcs.sort((a,b)=>(a.ob-b.ob)||(a.on-b.on)||(a.op-b.op));const ids=new Set(pcs.map(p=>p.id)),old=new Map(S.articles.map(a=>[a.id,a])),arts=[],vus=new Set();let ajout=0,modif=0;
+    A.forEach(r=>{const nom=T(r['Désignation']),pc=T(r['ID pièce']);if(!nom||!ids.has(pc)||T(r['Observations']).toUpperCase()==='SUPPRIMER')return;
+      const id=T(r['ID article'])||uid(),o=old.get(id),n={...(o||{photo:'',log:[]}),id,piece:pc,nom,cat:T(r['Catégorie'])||'Autre',qte:+r['Quantité']||0,etat:T(r['État']),obs:T(r['Observations'])};
+      if(vus.has(id))return;vus.add(id);if(!o)ajout++;else if(['piece','nom','cat','qte','etat','obs'].some(k=>o[k]!==n[k]))modif++;arts.push(n)});
+    ouvrir({t:'invprev',res:{pcs,arts,ajout,modif,sup:[...old.keys()].filter(i=>!vus.has(i)).length}})}
+  catch(x){toast('Fichier non reconnu : il faut les onglets « Pièces » et « Articles »')}};fr.readAsArrayBuffer(f)}
+const USAGES=['Complet','Général + entretien (hors location)','Entretien seul'];
 function tic(){try{hVerif()}catch(e){}
   if(!me()||ui.route!=='heures'||(ui.hTab||'pointer')!=='pointer')return;{const q=hQui(),ec=S.heures.enCours[q],al=$('#halerte');if(al&&ec)al.innerHTML=hAlerte(Date.now()-ec.debut,hTot(q,minuit()))}const q=hQui(),ec=S.heures.enCours[q];const c=$('#hch');if(c&&ec)c.textContent=hms(Date.now()-ec.debut);const t=$('#htot');if(t&&q)t.textContent=hms(hTot(q,minuit()))}
 function majDrive(){S.drive.maj=Date.now();log(`a mis à jour le fichier « ${S.drive.fichier} » du Drive`);save()}
@@ -450,6 +463,13 @@ const HA={
   hTab(el){ui.hTab=el.dataset.v;render();window.scrollTo(0,0)},
   hPour(el){S.heures.pour=el.dataset.id;save();render()},
   hSal(el){ui.hSal=el.dataset.id;render()},
+  invImp(){if(!isAdmin())return;const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls';i.onchange=()=>lireInv(i.files[0]);i.click()},
+  invOk(){if(!isAdmin()||fen.t!=='invprev')return;const r=fen.res;S.pieces=r.pcs;S.articles=r.arts;triPieces();log(`a importé l’inventaire (${r.ajout} ajoutés, ${r.modif} modifiés, ${r.sup} supprimés)`);save();fermer();render();toast('Inventaire mis à jour')},
+  invExp(){if(!isAdmin()||!window.XLSX)return;const bn=x=>x.batn||BAT[x.bat]||x.bat,rk=new Map(S.pieces.map((p,i)=>[p.id,i]));
+    const P=S.pieces.map(x=>({'ID pièce':x.id,'Bâtiment':bn(x),'Niveau':x.niveau,'Pièce':x.nom,'Ordre bât.':x.ob||'','Ordre niveau':x.on||'','Ordre pièce':x.op||'','Usage':x.usage||'Complet'}));
+    const A=S.articles.slice().sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999)).map(a=>{const q=piece(a.piece);return{'ID article':a.id,'ID pièce':a.piece,'Bâtiment':bn(q),'Pièce':q.nom,'Catégorie':a.cat,'Désignation':a.nom,'Quantité':a.qte,'État':a.etat,'Observations':a.obs||''}});
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P),'Pièces');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(A),'Articles');
+    XLSX.writeFile(wb,'Inventaire_Bellevue_'+new Date().toISOString().slice(0,10)+'.xlsx');log('a exporté l’inventaire')},
   hActAdd(){const n=$('#nact').value.trim();if(!n)return toast('Indique un nom');if(S.heures.acts.some(a=>a.n===n))return toast('Cette activité existe déjà');S.heures.acts.push({i:$('#nico').value.trim()||'📌',n});log(`a ajouté l’activité « ${n} »`);save();render();toast('Activité ajoutée')},
   hActDel(el){const a=S.heures.acts[+el.dataset.i];if(!a)return;ask(`Supprimer l’activité « ${a.n} » ? Les anciens pointages restent enregistrés.`,()=>{S.heures.acts.splice(+el.dataset.i,1);log(`a supprimé l’activité « ${a.n} »`);save();render()})},
   hChoix(){ouvrir({t:'act',sel:null})},
@@ -522,7 +542,7 @@ function setRec(c,id,data,del){const arr=COLL()[c];
   if(del)delete snap[c+'|'+id];else snap[c+'|'+id]=JSON.stringify(data)}
 const profil=p=>({id:p.id,nom:p.nom,email:p.email,role:p.role,ok:p.ok,acces:p.acces||{}});
 async function chargerProfils(){const{data}=await sb.from('profiles').select('*').order('created_at');S.users=(data||[]).map(profil)}
-function maj(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;render()}
+let mt;function maj(){clearTimeout(mt);mt=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;triPieces();render()},200)}
 async function charger(uid){
   await chargerProfils();const m=S.users.find(u=>u.id===uid);
   if(!m||!m.ok){S.uid=null;return m?'attente':'absent'}
@@ -530,7 +550,7 @@ async function charger(uid){
   for(;;){const{data,error}=await sb.from('records').select('coll,id,data').order('coll').order('id').range(from,from+999);
     if(error){toast('Lecture impossible : '+error.message);break}
     data.forEach(r=>{setRec(r.coll,r.id,r.data,false);n++});if(data.length<1000)break;from+=1000}
-  if(!n&&isAdmin()){const s=seed();S.pieces=s.pieces;S.articles=s.articles;save();toast('Inventaire initial créé')}
+  triPieces();if(!n&&isAdmin())toast('Inventaire vide : importe le fichier dans Administrateur')
   if(canal)sb.removeChannel(canal);
   canal=sb.channel('bellevue').on('postgres_changes',{event:'*',schema:'public',table:'records'},p=>{
       const del=p.eventType==='DELETE',r=del?p.old:p.new;if(!r||!r.coll)return;
@@ -580,12 +600,12 @@ function vHome(){
   const tuiles=[
     peut('heures')&&`<div class="tile big" data-a="to" data-r="heures"><span class="ic">⏱️</span><span>Gestion des heures<br><span class="n">${hInfo()}</span></span></div>`,
     peut('inter')&&`<div class="tile" data-a="to" data-r="inter"><span class="ic">🛠️</span>Entretien courant<br><span class="n ${urg?'hot':''}">${todo} à traiter${urg?` · ${urg} important`:''}</span></div>`,
-    peut('inv')&&`<div class="tile" data-a="to" data-r="inv"><span class="ic">📦</span>Inventaire<br><span class="n">${S.articles.length} articles</span></div>`,
+    peut('inv')&&`<div class="tile" data-a="to" data-r="inv"><span class="ic">📦</span>Inventaire<br><span class="n">${S.articles.filter(a=>vis(piece(a.piece),'inv')).length} articles</span></div>`,
     peut('locs')&&`<div class="tile" data-a="to" data-r="locs"><span class="ic">🔑</span>Locations<br><span class="n">${enCours} en cours</span></div>`,
     peut('inv')&&`<div class="tile" data-a="newArt"><span class="ic">➕</span>Ajouter un article<br><span class="n">&nbsp;</span></div>`,
     isAdmin()&&`<div class="tile adm big" data-a="to" data-r="admin"><span class="ic">🔐</span><span>Administrateur<br><span class="n">${S.users.length} comptes${att?` · ${att} en attente`:''}</span></span></div>`
   ].filter(Boolean);
-  return `<div class="hero"><small>SLV JALT Paladru</small><h1>Centre Bellevue</h1><p>Paladru · lac de Paladru · 60 couchages</p>
+  return `<div class="hero"><small>SLV JALT Paladru</small><h1>Centre Bellevue</h1><p>Paladru · lac de Paladru</p>
   <svg viewBox="0 0 230 110" fill="#fff"><path d="M0 110 L50 40 L80 70 L120 20 L170 80 L200 55 L230 90 L230 110Z"/></svg></div>
   <div class="grid">${tuiles.join('')||'<div class="tile big"><span>Aucune page ouverte pour ton compte.<br><span class="n">Demande à l’administrateur.</span></span></div>'}</div>
   <div class="sec"><button class="btn sec2" data-a="logout">Se déconnecter</button></div>`;
@@ -597,31 +617,30 @@ function batChips(){
 }
 function vInv(){
   const q=ui.q.toLowerCase();
-  let arts=S.articles.filter(a=>(!ui.bat||batOf(a.piece)===ui.bat)&&(!ui.piece||a.piece===ui.piece)&&(!q||(a.nom+' '+a.cat+' '+piece(a.piece).nom).toLowerCase().includes(q)));
+  let arts=S.articles.filter(a=>vis(piece(a.piece),'inv')&&(!ui.bat||batOf(a.piece)===ui.bat)&&(!ui.piece||a.piece===ui.piece)&&(!q||(a.nom+' '+a.cat+' '+piece(a.piece).nom).toLowerCase().includes(q)));
   const byPiece={};arts.forEach(a=>(byPiece[a.piece]=byPiece[a.piece]||[]).push(a));
-  const ids=Object.keys(byPiece).sort();
+  const rk=new Map(S.pieces.map((p,i)=>[p.id,i])),ids=Object.keys(byPiece).sort((a,b)=>(rk.has(a)?rk.get(a):9999)-(rk.has(b)?rk.get(b):9999));
   const nb=pid=>S.articles.filter(a=>a.piece===pid).length;
-  const boutons=ui.bat?`<div class="pgrid"><button class="pb ${!ui.piece?'on':''}" data-a="invP" data-p=""><span class="t">Toutes les pièces</span><span class="sub">${S.articles.filter(a=>batOf(a.piece)===ui.bat).length} articles</span></button>${S.pieces.filter(p=>p.bat===ui.bat).map(p=>`<button class="pb ${ui.piece===p.id?'on':''}" data-a="invP" data-p="${p.id}"><span class="t">${esc(p.nom)}</span><span class="sub">${esc(p.niveau)} · ${nb(p.id)} article${nb(p.id)>1?'s':''}</span></button>`).join('')}</div>`
+  const boutons=ui.bat?`<div class="pgrid"><button class="pb ${!ui.piece?'on':''}" data-a="invP" data-p=""><span class="t">Toutes les pièces</span><span class="sub">${S.articles.filter(a=>batOf(a.piece)===ui.bat&&vis(piece(a.piece),'inv')).length} articles</span></button>${S.pieces.filter(p=>p.bat===ui.bat&&vis(p,'inv')).map(p=>`<button class="pb ${ui.piece===p.id?'on':''}" data-a="invP" data-p="${p.id}"><span class="t">${esc(p.nom)}</span><span class="sub">${esc(p.niveau)} · ${nb(p.id)} article${nb(p.id)>1?'s':''}</span></button>`).join('')}</div>`
     :'<div class="info">Choisis un bâtiment pour voir ses pièces.</div>';
   return header('Inventaire')+batChips()+
   `<div class="sec" style="padding-top:6px">${boutons}
   <input id="q" style="margin-top:12px" placeholder="Rechercher (chaise, frigo, lit…)" value="${esc(ui.q)}">
-  <div class="banner" style="margin:10px 0 0">Extrait de test : ${S.articles.length} articles sur environ 320 dans l’inventaire complet.</div>
   ${ids.length?ids.map(p=>`<div class="pieceh">${esc(pieceLabel(p))}</div>${byPiece[p].map(a=>`
     <div class="card tap" data-a="editArt" data-id="${a.id}"><div class="row">
       ${a.photo?`<img class="thumb" src="${a.photo}" alt="">`:''}
       <div class="grow"><div class="t">${esc(a.nom)}</div><div class="sub">${esc(a.cat)}${a.obs?' · '+esc(a.obs):''}</div></div>
       <div style="text-align:right"><div class="t">× ${a.qte}</div><span class="badge ${badgeEtat(a.etat)}">${esc(a.etat)}</span></div>
-    </div></div>`).join('')}`).join(''):`<div class="empty">${ui.piece?'Aucun article dans cette pièce (extrait de test).':'Aucun article trouvé.'}</div>`}
+    </div></div>`).join('')}`).join(''):`<div class="empty">${ui.piece?'Aucun article dans cette pièce.':'Aucun article trouvé.'}</div>`}
   </div><button class="fab" data-a="newArt">＋ Article</button>`;
 }
-const badgeEtat=e=>e==='Neuf'||e==='Bon'?'ok':e==='Usé'?'prev':'imp';
+const badgeEtat=e=>e==='Normal'?'ok':e==='Moyen'||e==='Vétuste'?'prev':'imp';
 
 function vArt(){
-  const a=S.articles.find(x=>x.id===ui.id)||{piece:ui.pre||S.pieces[0].id,nom:'',cat:CATS[0],qte:1,etat:'Bon',obs:'',photo:''};
+  const a=S.articles.find(x=>x.id===ui.id)||{piece:ui.pre||S.pieces[0].id,nom:'',cat:CATS[0],qte:1,etat:'Normal',obs:'',photo:''};
   const isNew=!S.articles.find(x=>x.id===ui.id);
   return header(isNew?'Nouvel article':'Article')+`<div class="sec">
-  <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(a.piece)}</select>
+  <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(a.piece,'inv')}</select>
   <label for="f_nom">Désignation</label><input id="f_nom" value="${esc(a.nom)}" placeholder="Ex. Chaise, Frigo, Drap housse">
   <label for="f_cat">Catégorie</label><select id="f_cat">${CATS.map(c=>`<option ${c===a.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
   <div class="row"><div class="grow"><label for="f_qte">Quantité</label><input id="f_qte" type="number" min="0" value="${a.qte}"></div>
@@ -633,8 +652,10 @@ function vArt(){
   ${!isNew&&isStaff()?'<button class="btn danger" data-a="delArt">Supprimer l’article</button>':''}
   </div>`;
 }
-function pieceOptions(sel){
-  return Object.entries(BAT).map(([b,n])=>`<optgroup label="${n}">${S.pieces.filter(p=>p.bat===b).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.nom)}</option>`).join('')}</optgroup>`).join('');
+const vis=(p,m)=>{const u=(p&&p.usage)||'Complet';return m==='inv'?u!=='Entretien seul':m==='loc'?u==='Complet':true};
+const triPieces=()=>S.pieces.sort((a,b)=>((a.ob||0)-(b.ob||0))||((a.on||0)-(b.on||0))||((a.op||0)-(b.op||0)));
+function pieceOptions(sel,mode){
+  return Object.entries(BAT).map(([b,n])=>`<optgroup label="${n}">${S.pieces.filter(p=>p.bat===b&&(!mode||vis(p,mode))).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.nom)}</option>`).join('')}</optgroup>`).join('');
 }
 
 /* ----- Interventions : statuts et priorités = listes modifiables ----- */
@@ -697,7 +718,7 @@ function vLocForm(){
   <label for="f_bat">Bâtiment</label><select id="f_bat">${Object.entries(BAT).filter(([k])=>k!=='EXT').map(([k,v])=>`<option value="${k}" ${k===bat?'selected':''}>${v}</option>`).join('')}</select>
   <div class="row"><div class="grow"><label for="f_d1">Début</label><input id="f_d1" type="date" value="${today()}"></div><div class="grow"><label for="f_d2">Fin</label><input id="f_d2" type="date" value="${today()}"></div></div>
   <div class="row" style="margin-top:12px"><label class="grow" style="margin:0">Pièces louées (toutes cochées, décoche celles qui ne sont pas louées)</label><button class="btn small sec2" data-a="toutCocher">Tout cocher / décocher</button></div>
-  ${S.pieces.filter(p=>p.bat===bat).map(p=>`<label class="ck"><input type="checkbox" class="pc" value="${p.id}" checked> ${esc(p.nom)}</label>`).join('')}
+  ${S.pieces.filter(p=>p.bat===bat&&vis(p,'loc')).map(p=>`<label class="ck"><input type="checkbox" class="pc" value="${p.id}" checked> ${esc(p.nom)}</label>`).join('')}
   <label for="f_obs">Observations</label><textarea id="f_obs"></textarea>
   <button class="btn" data-a="saveLoc">Créer la location</button></div>`;
 }
@@ -771,6 +792,8 @@ function vAdmin(){
    <div class="sub" style="margin-top:8px">Le fichier se télécharge au format .xlsx (formules incluses) ; l’envoi automatique vers Google Drive n’est pas encore branché.</div></div>
   <h2>Journal d’activité</h2>
   ${S.activity.length?S.activity.slice(0,12).map(a=>`<div class="com"><b>${esc(a.u)}</b> · ${esc(a.txt)}<br><span class="sub">${new Date(a.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>`).join(''):'<div class="sub">Aucune action pour l’instant.</div>'}
+  <h2>Inventaire (fichier Sheets)</h2><div class="info">Exporte l’inventaire, modifie-le dans Google Sheets (Fichier > Télécharger > .xlsx), puis réimporte-le : un aperçu des changements s’affiche avant application.</div>
+  <div class="row" style="gap:8px;margin:8px 0"><button class="btn small sec2" data-a="invExp">⬇ Exporter</button><button class="btn small" data-a="invImp">⬆ Importer</button></div>
   <h2>Sauvegarde</h2>
   <button class="btn sec2" data-a="export">⬇ Exporter les données (texte à copier)</button></div>`;
 }

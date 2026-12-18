@@ -752,6 +752,8 @@ const entreeOk=l=>nOk(l,'E')+nOkV(l,'E')===tot(l);
 const sortieOk=l=>nOk(l,'S')+nOkV(l,'S')===tot(l);
 const ecartsV=l=>vUnits(l).reduce((t,p)=>t+(l.okS['V:'+p]?S.articles.filter(a=>a.piece===p&&KUIS[a.cat]&&ecartS(l.ctrl[a.id]||{})).length:0),0);
 const MSG_E='L’état d’entrée doit d’abord être terminé : toutes les pièces validées.';
+const phOk=(l,ph)=>ph==='E'?entreeOk(l):entreeOk(l)&&sortieOk(l);
+const MSG_P='Impression bloquée : l’inventaire de cet état des lieux doit être complet (toutes les pièces validées).';
 const MSG_S='L’état de sortie doit être terminé avant de clôturer la location.';
 const vide=v=>v===undefined||v===null||v==='';
 function preRemplir(l,pid,ph){S.articles.filter(a=>a.piece===pid).forEach(a=>{const c=l.ctrl[a.id]=l.ctrl[a.id]||{};
@@ -780,7 +782,7 @@ function vLoc(){
   <h2>Signature du locataire · ${ph==='E'?'entrée':'sortie'}</h2><canvas class="sig" id="sig"></canvas>
   <div class="noprint row" style="margin-top:8px"><button class="btn sec2 small" data-a="clearSig">Effacer</button><button class="btn sec2 small" data-a="saveSig">Valider la signature</button></div>
   ${sig?`<div class="sub" style="margin-top:8px">Signature enregistrée :</div><img src="${sig}" alt="Signature" style="max-width:260px;border:1px solid var(--ligne);border-radius:8px;background:#fff">`:''}
-  <div class="noprint"><button class="btn sec2" data-a="print">🖨️ Imprimer / enregistrer en PDF</button>
+  <div class="noprint"><button class="btn sec2" data-a="print" ${phOk(l,ph)?'':'style="opacity:.5"'}>${phOk(l,ph)?'':'🔒 '}🖨️ Imprimer / enregistrer en PDF</button>
   ${isStaff()&&l.statut!=='Terminée'?'<button class="btn ok" data-a="closeLoc">Clôturer la location</button>':''}
   ${isStaff()?'<button class="btn danger" data-a="delLoc">Supprimer la location</button>':''}</div></div>`;
 }
@@ -938,7 +940,7 @@ const A={
     if(suiv){preRemplir(l,suiv,ph);save();ui.pid=suiv;ui.ai=0;render();window.scrollTo(0,0);toast('Validé · suite')}else{back();window.scrollTo(0,0);toast(vm?'Vaisselle validée':'Toutes les pièces sont validées')}},
   clearSig(){const c=$('#sig');sigCtx.clearRect(0,0,c.width,c.height)},
   saveSig(){const l=S.locations.find(x=>x.id===ui.id);if(!entreeOk(l))return toast(MSG_E);const ph=ui.ph||(entreeOk(l)?'S':'E');l['sig'+ph]=$('#sig').toDataURL('image/png');log(`a enregistré la signature (${ph==='E'?'entrée':'sortie'}) de « ${l.nom} »`);save();toast('Signature enregistrée');render()},
-  print(){try{window.print()}catch(e){toast('Impression indisponible dans cette vue')}},
+  print(){const l=S.locations.find(x=>x.id===ui.id);if(l){const ph=ui.ph==='S'&&!entreeOk(l)?'E':(ui.ph||(entreeOk(l)?'S':'E'));if(!phOk(l,ph))return toast(MSG_P)}try{window.print()}catch(e){toast('Impression indisponible dans cette vue')}},
   closeLoc(){const l=S.locations.find(x=>x.id===ui.id);if(!entreeOk(l))return toast(MSG_E);if(!sortieOk(l))return toast(MSG_S);ask('Clôturer cette location ?',()=>{l.statut='Terminée';log(`a clôturé « ${l.nom} »`);save();back()})},
   delLoc(){ask('Supprimer cette location ?',()=>{S.locations=S.locations.filter(x=>x.id!==ui.id);save();back()})},
   /* comptes */

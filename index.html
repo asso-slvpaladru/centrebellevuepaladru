@@ -471,7 +471,7 @@ const HA={
   invOk(){if(!isAdmin()||fen.t!=='invprev')return;const r=fen.res;S.pieces=r.pcs;S.articles=r.arts;triPieces();r.arts.forEach(a=>{if(a.etat&&!S.listes.etats.includes(a.etat))S.listes.etats.push(a.etat)});log(`a importé l’inventaire (${r.ajout} ajoutés, ${r.modif} modifiés, ${r.sup} supprimés)`);save();fermer();render();toast('Inventaire mis à jour')},
   invExp(){if(!isAdmin()||!window.XLSX)return;const bn=x=>x.batn||BAT[x.bat]||x.bat,rk=new Map(S.pieces.map((p,i)=>[p.id,i]));
     const P=S.pieces.map(x=>({'ID pièce':x.id,'Bâtiment':bn(x),'Niveau':x.niveau,'Pièce':x.nom,'Ordre bât.':x.ob||'','Ordre niveau':x.on||'','Ordre pièce':x.op||'','Usage':x.usage||'Complet'}));
-    const A=S.articles.slice().sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999)).map(a=>{const q=piece(a.piece);return{'ID article':a.id,'ID pièce':a.piece,'Bâtiment':bn(q),'Pièce':q.nom,'Désignation':a.nom,'Quantité':a.qte,'État':a.etat,'Observations':a.obs||''}});
+    const A=S.articles.slice().sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999)).map(a=>{const q=piece(a.piece);return{'ID article':a.id,'ID pièce':a.piece,'Bâtiment':bn(q),'Pièce':q.nom,'Catégorie':a.cat,'Désignation':a.nom,'Quantité':a.qte,'État':a.etat,'Observations':a.obs||''}});
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P),'Pièces');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(A),'Articles');
     XLSX.writeFile(wb,'Inventaire_Bellevue_'+new Date().toISOString().slice(0,10)+'.xlsx');log('a exporté l’inventaire')},
   hActAdd(){const n=$('#nact').value.trim();if(!n)return toast('Indique un nom');if(S.heures.acts.some(a=>a.n===n))return toast('Cette activité existe déjà');S.heures.acts.push({i:$('#nico').value.trim()||'📌',n});log(`a ajouté l’activité « ${n} »`);save();render();toast('Activité ajoutée')},
@@ -630,7 +630,7 @@ function vInv(){
   return header('Inventaire')+batChips()+
   `<div class="sec" style="padding-top:6px">${boutons}
   <input id="q" style="margin-top:12px" placeholder="Rechercher (chaise, frigo, lit…)" value="${esc(ui.q)}">
-  ${ids.length?ids.map(p=>`<div class="pieceh">${esc(pieceLabel(p))}</div>${byPiece[p].map(a=>`
+  ${ids.length?ids.map(p=>`<div class="pieceh">${esc(pieceLabel(p))}</div>${byPiece[p].map((a,i,A)=>`${KUIS[a.cat]&&(i===0||A[i-1].cat!==a.cat)?`<div class="sub" style="margin:10px 2px 4px;font-weight:700">${KUIS[a.cat]} ${esc(a.cat)}</div>`:''}
     <div class="card tap" data-a="editArt" data-id="${a.id}"><div class="row">
       ${a.photo?`<img class="thumb" src="${a.photo}" alt="">`:''}
       <div class="grow"><div class="t">${esc(a.nom)}</div><div class="sub">${a.obs?esc(a.obs):'&nbsp;'}</div></div>
@@ -640,9 +640,10 @@ function vInv(){
 }
 const badgeEtat=e=>e==='Normal'?'ok':e==='Moyen'||e==='Vétuste'?'prev':'imp';
 
+const KUIS={'Vaisselle':'🍽️','Ustensiles de cuisine':'🍳'};
 const ctrlIds=()=>S.articles.filter(a=>a.piece===ui.ctrlP).map(a=>a.id);
 function majArt(){const a=S.articles.find(x=>x.id===ui.id);if(!a)return true;const nom=$('#f_nom').value.trim();if(!nom){toast('Indique une désignation');return false}
-  const n={piece:$('#f_piece').value,nom,qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value},img=$('#f_photo').dataset.img;
+  const n={piece:$('#f_piece').value,nom,cat:$('#f_cat')?$('#f_cat').value:a.cat,qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value},img=$('#f_photo').dataset.img;
   const ch=Object.keys(n).some(k=>a[k]!==n[k])||img;Object.assign(a,n);if(img)a.photo=img;
   if(ch){log(`a modifié « ${nom} » (${piece(a.piece).nom})`);save()}return true}
 function ctrlGo(d){const L=ctrlIds(),i=L.indexOf(ui.id)+d;if(!majArt())return;
@@ -652,12 +653,13 @@ function ctrlGo(d){const L=ctrlIds(),i=L.indexOf(ui.id)+d;if(!majArt())return;
 function vArt(){
   const a=S.articles.find(x=>x.id===ui.id)||{piece:ui.pre||S.pieces[0].id,nom:'',cat:'Autre',qte:1,etat:'Normal',obs:'',photo:''};
   const isNew=!S.articles.find(x=>x.id===ui.id),L=ui.ctrlP&&!isNew?ctrlIds():null,i=L?L.indexOf(ui.id):-1,last=L&&i===L.length-1;
-  const barre=L?`<div class="pieceh" style="margin-top:0">${esc(pieceLabel(a.piece))}</div>
+  const barre=L?`<div class="pieceh" style="margin-top:0">${esc(pieceLabel(a.piece))}</div>${KUIS[a.cat]?`<div style="margin:0 0 8px"><span class="badge neu" style="font-size:14px">${KUIS[a.cat]} ${esc(a.cat)}</span></div>`:''}
   <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="ctrlPrec" ${i===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${i+1} / ${L.length}</b></div><button class="btn small sec2" data-a="ctrlSuiv">${last?'Terminer ✓':'Suivant ›'}</button></div>
   <div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>`:'';
   return header(isNew?'Nouvel article':L?'Contrôle':'Article')+`<div class="sec">${barre}
   <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(a.piece,'inv')}</select>
   <label for="f_nom">Désignation</label><input id="f_nom" value="${esc(a.nom)}" placeholder="Ex. Chaise, Frigo, Drap housse">
+  ${(S.articles.some(x=>x.piece===a.piece&&KUIS[x.cat])||/cuisine|plonge|réfectoire/i.test(piece(a.piece).nom))?`<label for="f_cat">Type</label><select id="f_cat">${['Vaisselle','Ustensiles de cuisine','Autre'].map(c=>`<option ${c===a.cat?'selected':''}>${c}</option>`).join('')}</select>`:''}
   <div class="row"><div class="grow"><label for="f_qte">Quantité</label><input id="f_qte" type="number" min="0" value="${a.qte}"></div>
   <div class="grow"><label for="f_etat">État</label><select id="f_etat" data-l="etats" data-v="${esc(a.etat)}">${optsL('etats',a.etat)}</select></div></div>
   <label for="f_obs">Observations</label><textarea id="f_obs">${esc(a.obs)}</textarea>
@@ -740,6 +742,8 @@ function vLocForm(){
 }
 /* État des lieux. Entrée : pré-rempli depuis l'inventaire général. Sortie : pré-rempli depuis l'entrée. */
 const nOk=(l,ph)=>l.pieces.filter(p=>l['ok'+ph][p]).length;
+const entreeOk=l=>nOk(l,'E')===l.pieces.length;
+const MSG_E='L’état d’entrée doit d’abord être terminé : toutes les pièces validées.';
 const vide=v=>v===undefined||v===null||v==='';
 function preRemplir(l,pid,ph){S.articles.filter(a=>a.piece===pid).forEach(a=>{const c=l.ctrl[a.id]=l.ctrl[a.id]||{};
   if(ph==='E'){if(vide(c.eq))c.eq=a.qte;if(!c.ee)c.ee=a.etat}
@@ -749,16 +753,16 @@ const ecartE=(c,a)=>!vide(c.eq)&&(+c.eq!==a.qte||c.ee!==a.etat);
 const ecartsPiece=(l,pid)=>S.articles.filter(a=>a.piece===pid&&l.okS[pid]&&ecartS(l.ctrl[a.id]||{})).length;
 function vLoc(){
   const l=S.locations.find(x=>x.id===ui.id);if(!l)return header('Introuvable');
-  const ph=ui.ph||(nOk(l,'E')===l.pieces.length?'S':'E');
+  const ph=ui.ph==='S'&&!entreeOk(l)?'E':(ui.ph||(entreeOk(l)?'S':'E'));
   const ecarts=l.pieces.reduce((t,p)=>t+ecartsPiece(l,p),0);
   const sig=l['sig'+ph];
   return header(l.nom)+`<div class="sec" style="padding-bottom:0">
   <div class="card"><div class="t">${esc(l.nom)}</div><div class="sub">${BAT[l.bat]} · du ${fdate(l.debut)} au ${fdate(l.fin)}</div>
   <div class="sub">Statut : <b>${l.statut}</b> · Écarts à la sortie : <b style="color:${ecarts?'var(--alerte)':'var(--ok)'}">${ecarts}</b></div>${l.obs?`<div class="sub">${esc(l.obs)}</div>`:''}</div></div>
-  <div class="onglets" style="margin-top:0"><button data-a="locPh" data-v="E" class="${ph==='E'?'on':''}">État d’entrée · ${nOk(l,'E')}/${l.pieces.length}</button><button data-a="locPh" data-v="S" class="${ph==='S'?'on':''}">État de sortie · ${nOk(l,'S')}/${l.pieces.length}</button></div>
+  <div class="onglets" style="margin-top:0"><button data-a="locPh" data-v="E" class="${ph==='E'?'on':''}">État d’entrée · ${nOk(l,'E')}/${l.pieces.length}</button><button data-a="locPh" data-v="S" class="${ph==='S'?'on':''}" ${entreeOk(l)?'':'style="opacity:.5"'}>${entreeOk(l)?'':'🔒 '}État de sortie · ${nOk(l,'S')}/${l.pieces.length}</button></div>
   <div class="sec">
   <div class="info">${ph==='E'?'Touche une pièce : chaque article est déjà rempli avec l’état de l’inventaire général. Corrige seulement ce qui diffère, puis valide la pièce.':'Touche une pièce : chaque article est déjà rempli avec l’état constaté à l’entrée. Corrige ce qui a changé : les écarts ressortent en rouge.'}</div>
-  ${ph==='S'&&nOk(l,'E')<l.pieces.length?'<div class="banner" style="margin:0 0 10px">L’état d’entrée n’est pas fini : les pièces non validées reprennent l’inventaire général.</div>':''}
+  ${!entreeOk(l)?'<div class="banner" style="margin:0 0 10px">État de sortie et signature verrouillés tant que toutes les pièces de l’état d’entrée ne sont pas validées.</div>':''}
   <div class="pgrid">${l.pieces.map(pid=>{const n=S.articles.filter(a=>a.piece===pid).length,ok=l['ok'+ph][pid],e=ph==='S'?ecartsPiece(l,pid):0;
     return `<button class="pb ${ok?(e?'ecart':'fait'):''}" data-a="openLP" data-p="${pid}"><span class="t">${esc(piece(pid).nom)}</span><span class="row" style="gap:6px"><span class="sub grow">${n} article${n>1?'s':''}</span><span class="badge ${ok?(e?'imp':'ok'):'neu'}">${ok?(e?e+' écart'+(e>1?'s':''):'✔ Validée'):'À faire'}</span></span></button>`}).join('')}</div>
   <h2>Signature du locataire · ${ph==='E'?'entrée':'sortie'}</h2><canvas class="sig" id="sig"></canvas>
@@ -778,7 +782,7 @@ function vLocP(){
     corps=`<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="locPrec" ${ai===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${ai+1} / ${n}</b></div><button class="btn small sec2" data-a="locSuiv" ${last?'disabled':''}>Suivant ›</button></div>
     <div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>
     <div class="card" ${d?`style="border-color:${E?'var(--orange)':'var(--alerte)'}"`:''}>
-    <div class="row"><div class="grow"><div class="t">${esc(a.nom)}</div><span class="ref">${r.t} : ${esc(r.q)} · ${esc(r.e)}</span></div></div>
+    <div class="row"><div class="grow"><div class="t">${esc(a.nom)}${KUIS[a.cat]?` <span class="badge neu">${KUIS[a.cat]} ${esc(a.cat)}</span>`:''}</div><span class="ref">${r.t} : ${esc(r.q)} · ${esc(r.e)}</span></div></div>
     <div class="ctrl2"><input type="number" min="0" inputmode="numeric" aria-label="Quantité" data-c="${a.id}" data-k="${k[0]}" value="${esc(c[k[0]]??'')}">
     <select id="l_etat" aria-label="État" data-c="${a.id}" data-k="${k[1]}" data-l="etats" data-v="${esc(c[k[1]]||'')}">${optsL('etats',c[k[1]])}</select></div>
     ${d?`<div class="diff" style="color:${E?'#a8610d':'var(--alerte)'}">${E?'Diffère de l’inventaire général':'Écart avec l’entrée'}</div>`:''}
@@ -880,7 +884,7 @@ const A={
     const nom=$('#f_nom').value.trim();if(!nom)return toast('Indique une désignation');
     let a=S.articles.find(x=>x.id===ui.id);const isNew=!a;
     if(!a){a={id:uid(),photo:'',log:[]};S.articles.push(a)}
-    Object.assign(a,{piece:$('#f_piece').value,nom,cat:a.cat||'Autre',qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value});
+    Object.assign(a,{piece:$('#f_piece').value,nom,cat:$('#f_cat')?$('#f_cat').value:(a.cat||'Autre'),qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value});
     const img=$('#f_photo').dataset.img;if(img)a.photo=img;
     log(`${isNew?'a ajouté':'a modifié'} « ${nom} » (${piece(a.piece).nom})`);save();toast('Enregistré');back()
   },
@@ -913,15 +917,15 @@ const A={
     S.locations.push({id:uid(),nom,bat:$('#f_bat').value,debut:$('#f_d1').value,fin:$('#f_d2').value,pieces:pcs,obs:$('#f_obs').value,ctrl:{},okE:{},okS:{},sigE:'',sigS:'',statut:'En cours'});
     log(`a créé la location « ${nom} »`);save();toast('Location créée');back()
   },
-  locPh(el){const l=S.locations.find(x=>x.id===ui.id);ui.ph=el.dataset.v;if(ui.ph==='S'){l.pieces.forEach(p=>preRemplir(l,p,'S'));save()}render()},
-  openLP(el){const l=S.locations.find(x=>x.id===ui.id);const ph=ui.ph||(nOk(l,'E')===l.pieces.length?'S':'E');preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:0})},
+  locPh(el){const l=S.locations.find(x=>x.id===ui.id);if(el.dataset.v==='S'&&!entreeOk(l))return toast(MSG_E);ui.ph=el.dataset.v;if(ui.ph==='S'){l.pieces.forEach(p=>preRemplir(l,p,'S'));save()}render()},
+  openLP(el){const l=S.locations.find(x=>x.id===ui.id);const ph=ui.ph==='S'&&!entreeOk(l)?'E':(ui.ph||(entreeOk(l)?'S':'E'));if(ph==='S'&&!entreeOk(l))return toast(MSG_E);preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:0})},
   validerP(){const l=S.locations.find(x=>x.id===ui.id),ph=ui.ph;l['ok'+ph][ui.pid]=true;log(`a validé ${ph==='E'?'l’entrée':'la sortie'} de « ${piece(ui.pid).nom} » (${l.nom})`);
     const suiv=l.pieces.find(p=>!l['ok'+ph][p]);save();
     if(suiv){preRemplir(l,suiv,ph);save();ui.pid=suiv;render();window.scrollTo(0,0);toast('Pièce validée · pièce suivante')}else{back();window.scrollTo(0,0);toast('Toutes les pièces sont validées')}},
   clearSig(){const c=$('#sig');sigCtx.clearRect(0,0,c.width,c.height)},
-  saveSig(){const l=S.locations.find(x=>x.id===ui.id),ph=ui.ph||(nOk(l,'E')===l.pieces.length?'S':'E');l['sig'+ph]=$('#sig').toDataURL('image/png');log(`a enregistré la signature (${ph==='E'?'entrée':'sortie'}) de « ${l.nom} »`);save();toast('Signature enregistrée');render()},
+  saveSig(){const l=S.locations.find(x=>x.id===ui.id);if(!entreeOk(l))return toast(MSG_E);const ph=ui.ph||(entreeOk(l)?'S':'E');l['sig'+ph]=$('#sig').toDataURL('image/png');log(`a enregistré la signature (${ph==='E'?'entrée':'sortie'}) de « ${l.nom} »`);save();toast('Signature enregistrée');render()},
   print(){try{window.print()}catch(e){toast('Impression indisponible dans cette vue')}},
-  closeLoc(){const l=S.locations.find(x=>x.id===ui.id);ask('Clôturer cette location ?',()=>{l.statut='Terminée';log(`a clôturé « ${l.nom} »`);save();back()})},
+  closeLoc(){const l=S.locations.find(x=>x.id===ui.id);if(!entreeOk(l))return toast(MSG_E);ask('Clôturer cette location ?',()=>{l.statut='Terminée';log(`a clôturé « ${l.nom} »`);save();back()})},
   delLoc(){ask('Supprimer cette location ?',()=>{S.locations=S.locations.filter(x=>x.id!==ui.id);save();back()})},
   /* comptes */
   newCompte(){ouvrir({t:'compte',id:null,v:{nom:'',email:'',mdp:'',role:'Salarié',ok:true,acces:{heures:true}}})},

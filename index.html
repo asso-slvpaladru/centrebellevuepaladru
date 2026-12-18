@@ -132,7 +132,7 @@ const ETATS = ['Normal','Moyen','Vétuste','HS'];
 const CATS = ['Mobilier','Literie','Linge','Sanitaire','Électroménager','Équipement cuisine','Ustensiles de cuisine','Vaisselle','Équipement technique','Matériel d’entretien','Informatique','Autre'];
 const ICATS = ['Plomberie','Électricité','Menuiserie','Peinture et murs','Entretien','Autre'];
 const NATURES = ['Travaux','Panne','Nettoyage','Autre'];
-const LISTES0 = {statuts:['À faire','En cours','Terminé'],prios:['Urgent','Important','À prévoir']};
+const LISTES0 = {statuts:['À faire','En cours','Terminé'],prios:['Urgent','Important','À prévoir'],etats:['Normal','Moyen','Vétuste','HS']};
 const FIXES = ['À faire','Terminé'];
 /* Pages de l'appli que l'administrateur ouvre compte par compte */
 const MODS = [['inter','🛠️','Entretien courant'],['inv','📦','Inventaire'],['locs','🔑','Locations'],['heures','⏱️','Gestion des heures']];
@@ -393,8 +393,8 @@ function dessinFen(){
     <label for="md">Date</label><input id="md" type="date" value="${v.date}">
     <div class="deux"><div><label for="m1">Heure début</label><input id="m1" type="time" value="${v.d1||'08:00'}"></div><div><label for="m2">Heure fin</label><input id="m2" type="time" value="${v.d2||'09:00'}"></div></div>
     <div class="calc" id="mc"></div><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="hManOk">Enregistrer</button></div>`}
-  if(fen.t==='liste'){const nm=fen.k==='statuts'?'statut':'priorité';h=`<div class="row"><h3 class="grow">Nouveau${fen.k==='statuts'?'':'lle'} ${nm}</h3>${croix}</div><p class="sub">Elle s’ajoute au menu déroulant pour toute l’équipe.</p>
-    <label for="lval">Nom</label><input id="lval" placeholder="${fen.k==='statuts'?'Ex. En attente de pièce':'Ex. Sécurité'}"><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn ok" data-a="listeOk">Ajouter</button></div>`}
+  if(fen.t==='liste'){const T={statuts:['Nouveau statut','Ex. En attente de pièce'],prios:['Nouvelle priorité','Ex. Sécurité'],etats:['Nouvel état','Ex. À remplacer']}[fen.k];h=`<div class="row"><h3 class="grow">${T[0]}</h3>${croix}</div><p class="sub">Il s’ajoute au menu déroulant pour toute l’équipe.</p>
+    <label for="lval">Nom</label><input id="lval" placeholder="${T[1]}"><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn ok" data-a="listeOk">Ajouter</button></div>`}
   if(fen.t==='compte'){const v=fen.v,adm=v.role==='Administrateur',staff=v.role==='Staff';h=`<div class="row"><h3 class="grow">${fen.id?'Compte':'Nouveau compte'}</h3>${croix}</div>
     <label for="c_nom">Prénom (ou nom affiché)</label><input id="c_nom" value="${esc(v.nom)}" placeholder="Ex. Sophie">
     <label for="c_mail">Adresse e-mail</label><input id="c_mail" type="email" value="${esc(v.email)}" placeholder="prenom@exemple.fr" autocomplete="off">
@@ -448,11 +448,15 @@ function lireInv(f){if(!f||!window.XLSX)return toast('Lecture impossible');const
     const pcs=P.filter(r=>T(r['ID pièce'])).map(r=>{const id=T(r['ID pièce']);return{id,bat:batOf(id),batn:T(r['Bâtiment']),niveau:T(r['Niveau']),nom:T(r['Pièce']),ob:+r['Ordre bât.']||0,on:+r['Ordre niveau']||0,op:+r['Ordre pièce']||0,usage:USAGES.includes(T(r['Usage']))?T(r['Usage']):'Complet'}});
     pcs.sort((a,b)=>(a.ob-b.ob)||(a.on-b.on)||(a.op-b.op));const ids=new Set(pcs.map(p=>p.id)),old=new Map(S.articles.map(a=>[a.id,a])),arts=[],vus=new Set();let ajout=0,modif=0;
     A.forEach(r=>{const nom=T(r['Désignation']),pc=T(r['ID pièce']);if(!nom||!ids.has(pc)||T(r['Observations']).toUpperCase()==='SUPPRIMER')return;
-      const id=T(r['ID article'])||uid(),o=old.get(id),n={...(o||{photo:'',log:[]}),id,piece:pc,nom,cat:T(r['Catégorie'])||'Autre',qte:+r['Quantité']||0,etat:T(r['État']),obs:T(r['Observations'])};
+      const id=T(r['ID article'])||uid(),o=old.get(id),n={...(o||{photo:'',log:[]}),id,piece:pc,nom,cat:('Catégorie' in r)?(T(r['Catégorie'])||'Autre'):((o&&o.cat)||'Autre'),qte:+r['Quantité']||0,etat:T(r['État']),obs:T(r['Observations'])};
       if(vus.has(id))return;vus.add(id);if(!o)ajout++;else if(['piece','nom','cat','qte','etat','obs'].some(k=>o[k]!==n[k]))modif++;arts.push(n)});
     ouvrir({t:'invprev',res:{pcs,arts,ajout,modif,sup:[...old.keys()].filter(i=>!vus.has(i)).length}})}
   catch(x){toast('Fichier non reconnu : il faut les onglets « Pièces » et « Articles »')}};fr.readAsArrayBuffer(f)}
 const USAGES=['Complet','Général + entretien (hors location)','Entretien seul'];
+let tx=0,ty=0;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchend',e=>{if(ui.route!=='art'||!ui.ctrlP||fen)return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
+  if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8&&!(e.target.closest&&e.target.closest('textarea,input,select')))ctrlGo(dx<0?1:-1)},{passive:true});
 function tic(){try{hVerif()}catch(e){}
   if(!me()||ui.route!=='heures'||(ui.hTab||'pointer')!=='pointer')return;{const q=hQui(),ec=S.heures.enCours[q],al=$('#halerte');if(al&&ec)al.innerHTML=hAlerte(Date.now()-ec.debut,hTot(q,minuit()))}const q=hQui(),ec=S.heures.enCours[q];const c=$('#hch');if(c&&ec)c.textContent=hms(Date.now()-ec.debut);const t=$('#htot');if(t&&q)t.textContent=hms(hTot(q,minuit()))}
 function majDrive(){S.drive.maj=Date.now();log(`a mis à jour le fichier « ${S.drive.fichier} » du Drive`);save()}
@@ -464,10 +468,10 @@ const HA={
   hPour(el){S.heures.pour=el.dataset.id;save();render()},
   hSal(el){ui.hSal=el.dataset.id;render()},
   invImp(){if(!isAdmin())return;const i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls';i.onchange=()=>lireInv(i.files[0]);i.click()},
-  invOk(){if(!isAdmin()||fen.t!=='invprev')return;const r=fen.res;S.pieces=r.pcs;S.articles=r.arts;triPieces();log(`a importé l’inventaire (${r.ajout} ajoutés, ${r.modif} modifiés, ${r.sup} supprimés)`);save();fermer();render();toast('Inventaire mis à jour')},
+  invOk(){if(!isAdmin()||fen.t!=='invprev')return;const r=fen.res;S.pieces=r.pcs;S.articles=r.arts;triPieces();r.arts.forEach(a=>{if(a.etat&&!S.listes.etats.includes(a.etat))S.listes.etats.push(a.etat)});log(`a importé l’inventaire (${r.ajout} ajoutés, ${r.modif} modifiés, ${r.sup} supprimés)`);save();fermer();render();toast('Inventaire mis à jour')},
   invExp(){if(!isAdmin()||!window.XLSX)return;const bn=x=>x.batn||BAT[x.bat]||x.bat,rk=new Map(S.pieces.map((p,i)=>[p.id,i]));
     const P=S.pieces.map(x=>({'ID pièce':x.id,'Bâtiment':bn(x),'Niveau':x.niveau,'Pièce':x.nom,'Ordre bât.':x.ob||'','Ordre niveau':x.on||'','Ordre pièce':x.op||'','Usage':x.usage||'Complet'}));
-    const A=S.articles.slice().sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999)).map(a=>{const q=piece(a.piece);return{'ID article':a.id,'ID pièce':a.piece,'Bâtiment':bn(q),'Pièce':q.nom,'Catégorie':a.cat,'Désignation':a.nom,'Quantité':a.qte,'État':a.etat,'Observations':a.obs||''}});
+    const A=S.articles.slice().sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999)).map(a=>{const q=piece(a.piece);return{'ID article':a.id,'ID pièce':a.piece,'Bâtiment':bn(q),'Pièce':q.nom,'Désignation':a.nom,'Quantité':a.qte,'État':a.etat,'Observations':a.obs||''}});
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P),'Pièces');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(A),'Articles');
     XLSX.writeFile(wb,'Inventaire_Bellevue_'+new Date().toISOString().slice(0,10)+'.xlsx');log('a exporté l’inventaire')},
   hActAdd(){const n=$('#nact').value.trim();if(!n)return toast('Indique un nom');if(S.heures.acts.some(a=>a.n===n))return toast('Cette activité existe déjà');S.heures.acts.push({i:$('#nico').value.trim()||'📌',n});log(`a ajouté l’activité « ${n} »`);save();render();toast('Activité ajoutée')},
@@ -514,7 +518,7 @@ function seed(){
 function completer(o){
   o.users=o.users||[];
   if(!('uid' in o))o.uid=null;delete o.user;
-  o.listes=o.listes||copie(LISTES0);
+  o.listes=o.listes||copie(LISTES0);o.listes.etats=o.listes.etats||copie(LISTES0.etats);
   o.drive=o.drive||{dossier:'Mon Drive › Bellevue › Pointage',fichier:'Pointage des heures – Bellevue',auto:true,maj:null};
   if(!o.heures)o.heures=hSeed();
   (o.locations||[]).forEach(l=>{l.ctrl=l.ctrl||{};l.okE=l.okE||{};l.okS=l.okS||{};if(l.sig&&!l.sigE)l.sigE=l.sig;l.sigE=l.sigE||'';l.sigS=l.sigS||''});
@@ -538,7 +542,7 @@ async function push(){if(!sb||!S.uid)return;const now=flat(),up=[],del=[];
 function setRec(c,id,data,del){const arr=COLL()[c];
   if(arr){const i=arr.findIndex(x=>x.id===id);if(del){if(i>=0)arr.splice(i,1)}else if(i>=0)arr[i]=data;else arr.push(data)}
   else if(c==='encours'){if(del)delete S.heures.enCours[id];else S.heures.enCours[id]=data}
-  else if(c==='cfg'&&!del){if(id==='listes')S.listes=data;else if(id==='drive')S.drive=data;else if(id==='acts')S.heures.acts=data;else if(id==='activity')S.activity=data}
+  else if(c==='cfg'&&!del){if(id==='listes'){S.listes=data;S.listes.etats=S.listes.etats||['Normal','Moyen','Vétuste','HS']}else if(id==='drive')S.drive=data;else if(id==='acts')S.heures.acts=data;else if(id==='activity')S.activity=data}
   if(del)delete snap[c+'|'+id];else snap[c+'|'+id]=JSON.stringify(data)}
 const profil=p=>({id:p.id,nom:p.nom,email:p.email,role:p.role,ok:p.ok,acces:p.acces||{}});
 async function chargerProfils(){const{data}=await sb.from('profiles').select('*').order('created_at');S.users=(data||[]).map(profil)}
@@ -617,7 +621,7 @@ function batChips(){
 }
 function vInv(){
   const q=ui.q.toLowerCase();
-  let arts=S.articles.filter(a=>vis(piece(a.piece),'inv')&&(!ui.bat||batOf(a.piece)===ui.bat)&&(!ui.piece||a.piece===ui.piece)&&(!q||(a.nom+' '+a.cat+' '+piece(a.piece).nom).toLowerCase().includes(q)));
+  let arts=S.articles.filter(a=>vis(piece(a.piece),'inv')&&(!ui.bat||batOf(a.piece)===ui.bat)&&(!ui.piece||a.piece===ui.piece)&&(!q||(a.nom+' '+piece(a.piece).nom).toLowerCase().includes(q)));
   const byPiece={};arts.forEach(a=>(byPiece[a.piece]=byPiece[a.piece]||[]).push(a));
   const rk=new Map(S.pieces.map((p,i)=>[p.id,i])),ids=Object.keys(byPiece).sort((a,b)=>(rk.has(a)?rk.get(a):9999)-(rk.has(b)?rk.get(b):9999));
   const nb=pid=>S.articles.filter(a=>a.piece===pid).length;
@@ -629,26 +633,37 @@ function vInv(){
   ${ids.length?ids.map(p=>`<div class="pieceh">${esc(pieceLabel(p))}</div>${byPiece[p].map(a=>`
     <div class="card tap" data-a="editArt" data-id="${a.id}"><div class="row">
       ${a.photo?`<img class="thumb" src="${a.photo}" alt="">`:''}
-      <div class="grow"><div class="t">${esc(a.nom)}</div><div class="sub">${esc(a.cat)}${a.obs?' · '+esc(a.obs):''}</div></div>
-      <div style="text-align:right"><div class="t">× ${a.qte}</div><span class="badge ${badgeEtat(a.etat)}">${esc(a.etat)}</span></div>
+      <div class="grow"><div class="t">${esc(a.nom)}</div><div class="sub">${a.obs?esc(a.obs):'&nbsp;'}</div></div>
+      <div style="text-align:right"><div class="t">× ${a.qte}</div><span class="badge ${badgeEtat(a.etat)}">${esc(a.etat||'à contrôler')}</span></div>
     </div></div>`).join('')}`).join(''):`<div class="empty">${ui.piece?'Aucun article dans cette pièce.':'Aucun article trouvé.'}</div>`}
   </div><button class="fab" data-a="newArt">＋ Article</button>`;
 }
 const badgeEtat=e=>e==='Normal'?'ok':e==='Moyen'||e==='Vétuste'?'prev':'imp';
 
+const ctrlIds=()=>S.articles.filter(a=>a.piece===ui.ctrlP).map(a=>a.id);
+function majArt(){const a=S.articles.find(x=>x.id===ui.id);if(!a)return true;const nom=$('#f_nom').value.trim();if(!nom){toast('Indique une désignation');return false}
+  const n={piece:$('#f_piece').value,nom,qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value},img=$('#f_photo').dataset.img;
+  const ch=Object.keys(n).some(k=>a[k]!==n[k])||img;Object.assign(a,n);if(img)a.photo=img;
+  if(ch){log(`a modifié « ${nom} » (${piece(a.piece).nom})`);save()}return true}
+function ctrlGo(d){const L=ctrlIds(),i=L.indexOf(ui.id)+d;if(!majArt())return;
+  if(i<0)return toast('Premier article de la pièce');
+  if(i>=L.length){toast('Pièce terminée ✓');return back()}
+  ui.id=L[i];render();window.scrollTo(0,0)}
 function vArt(){
-  const a=S.articles.find(x=>x.id===ui.id)||{piece:ui.pre||S.pieces[0].id,nom:'',cat:CATS[0],qte:1,etat:'Normal',obs:'',photo:''};
-  const isNew=!S.articles.find(x=>x.id===ui.id);
-  return header(isNew?'Nouvel article':'Article')+`<div class="sec">
+  const a=S.articles.find(x=>x.id===ui.id)||{piece:ui.pre||S.pieces[0].id,nom:'',cat:'Autre',qte:1,etat:'Normal',obs:'',photo:''};
+  const isNew=!S.articles.find(x=>x.id===ui.id),L=ui.ctrlP&&!isNew?ctrlIds():null,i=L?L.indexOf(ui.id):-1,last=L&&i===L.length-1;
+  const barre=L?`<div class="pieceh" style="margin-top:0">${esc(pieceLabel(a.piece))}</div>
+  <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="ctrlPrec" ${i===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${i+1} / ${L.length}</b></div><button class="btn small sec2" data-a="ctrlSuiv">${last?'Terminer ✓':'Suivant ›'}</button></div>
+  <div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>`:'';
+  return header(isNew?'Nouvel article':L?'Contrôle':'Article')+`<div class="sec">${barre}
   <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(a.piece,'inv')}</select>
   <label for="f_nom">Désignation</label><input id="f_nom" value="${esc(a.nom)}" placeholder="Ex. Chaise, Frigo, Drap housse">
-  <label for="f_cat">Catégorie</label><select id="f_cat">${CATS.map(c=>`<option ${c===a.cat?'selected':''}>${esc(c)}</option>`).join('')}</select>
   <div class="row"><div class="grow"><label for="f_qte">Quantité</label><input id="f_qte" type="number" min="0" value="${a.qte}"></div>
-  <div class="grow"><label for="f_etat">État</label><select id="f_etat">${ETATS.map(c=>`<option ${c===a.etat?'selected':''}>${c}</option>`).join('')}</select></div></div>
+  <div class="grow"><label for="f_etat">État</label><select id="f_etat" data-l="etats" data-v="${esc(a.etat)}">${optsL('etats',a.etat)}</select></div></div>
   <label for="f_obs">Observations</label><textarea id="f_obs">${esc(a.obs)}</textarea>
   <label for="f_photo">Photo</label><input id="f_photo" type="file" accept="image/*" capture="environment">
   ${a.photo?`<img class="photo" id="prev" src="${a.photo}" alt="">`:'<img class="photo" id="prev" style="display:none" alt="">'}
-  <button class="btn" data-a="saveArt">Enregistrer</button>
+  ${L?`<button class="btn" data-a="ctrlSuiv">${last?'Enregistrer et terminer ✓':'Enregistrer et suivant ›'}</button><button class="btn sec2" data-a="ctrlNew">＋ Article manquant dans cette pièce</button>`:'<button class="btn" data-a="saveArt">Enregistrer</button>'}
   ${!isNew&&isStaff()?'<button class="btn danger" data-a="delArt">Supprimer l’article</button>':''}
   </div>`;
 }
@@ -661,7 +676,7 @@ function pieceOptions(sel,mode){
 /* ----- Interventions : statuts et priorités = listes modifiables ----- */
 const prioCls=p=>p==='À prévoir'?'prev':(p==='Urgent'||p==='Important')?'imp':'';
 const prioN=p=>{const i=S.listes.prios.indexOf(p);return i<0?99:i};
-function optsL(k,sel){return S.listes[k].map(s=>`<option ${s===sel?'selected':''}>${esc(s)}</option>`).join('')+'<option value="__add">＋ Ajouter…</option>'}
+function optsL(k,sel){return (k==='etats'?`<option value="" ${sel?'':'selected'}>— à contrôler —</option>`:'')+S.listes[k].map(s=>`<option ${s===sel?'selected':''}>${esc(s)}</option>`).join('')+'<option value="__add">＋ Ajouter…</option>'}
 function vInter(){
   const l=S.interventions.filter(i=>(ui.statut==='Tous'||i.statut===ui.statut)&&(!ui.bat||batOf(i.piece)===ui.bat)).sort((a,b)=>prioN(a.prio)-prioN(b.prio)||b.date.localeCompare(a.date));
   return header('Entretien courant')+
@@ -764,7 +779,7 @@ function vLocP(){
     return `<div class="card" ${d?`style="border-color:${E?'var(--orange)':'var(--alerte)'}"`:''}>
     <div class="row"><div class="grow"><div class="t">${esc(a.nom)}</div><span class="ref">${r.t} : ${esc(r.q)} · ${esc(r.e)}</span></div></div>
     <div class="ctrl2"><input type="number" min="0" inputmode="numeric" aria-label="Quantité" data-c="${a.id}" data-k="${k[0]}" value="${esc(c[k[0]]??'')}">
-    <select aria-label="État" data-c="${a.id}" data-k="${k[1]}">${ETATS.map(e=>`<option ${c[k[1]]===e?'selected':''}>${e}</option>`).join('')}</select></div>
+    <select aria-label="État" data-c="${a.id}" data-k="${k[1]}">${S.listes.etats.map(e=>`<option ${c[k[1]]===e?'selected':''}>${e}</option>`).join('')}</select></div>
     ${d?`<div class="diff" style="color:${E?'#a8610d':'var(--alerte)'}">${E?'Diffère de l’inventaire général':'Écart avec l’entrée'}</div>`:''}
     <input data-c="${a.id}" data-k="${k[2]}" value="${esc(c[k[2]]||'')}" placeholder="Remarque" aria-label="Remarque" style="margin-top:8px;font-size:14px;padding:8px 10px"></div>`}).join('')
    :'<div class="empty">Aucun article dans cette pièce (extrait de test).</div>'}
@@ -849,7 +864,10 @@ const A={
   async logout(){await sb.auth.signOut();if(canal){sb.removeChannel(canal);canal=null}S=blank();ui=UI0();render()},
   to(el){go(el.dataset.r,{bat:'',piece:'',q:''})},
   bat(el){ui.bat=el.dataset.v;ui.piece='';render()},
-  invP(el){ui.piece=el.dataset.p;render();const h=ui.piece&&$('.pieceh');if(h)h.scrollIntoView({block:'start'})},
+  invP(el){const p=el.dataset.p;ui.piece=p;if(!p)return render();const L=S.articles.filter(a=>a.piece===p&&vis(piece(a.piece),'inv'));
+    if(!L.length){render();return toast('Aucun article : utilise ＋ Article')}go('art',{id:L[0].id,ctrlP:p})},
+  ctrlSuiv(){ctrlGo(1)},ctrlPrec(){ctrlGo(-1)},
+  ctrlNew(){if(!majArt())return;go('art',{id:null,pre:ui.ctrlP,ctrlP:null})},
   statut(el){ui.statut=el.dataset.v;render()},
   newArt(){go('art',{id:null,pre:ui.route==='inv'?ui.piece:''})},
   editArt(el){go('art',{id:el.dataset.id})},
@@ -857,7 +875,7 @@ const A={
     const nom=$('#f_nom').value.trim();if(!nom)return toast('Indique une désignation');
     let a=S.articles.find(x=>x.id===ui.id);const isNew=!a;
     if(!a){a={id:uid(),photo:'',log:[]};S.articles.push(a)}
-    Object.assign(a,{piece:$('#f_piece').value,nom,cat:$('#f_cat').value,qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value});
+    Object.assign(a,{piece:$('#f_piece').value,nom,cat:a.cat||'Autre',qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value});
     const img=$('#f_photo').dataset.img;if(img)a.photo=img;
     log(`${isNew?'a ajouté':'a modifié'} « ${nom} » (${piece(a.piece).nom})`);save();toast('Enregistré');back()
   },
@@ -877,7 +895,7 @@ const A={
   },
   addCom(){const t=$('#f_com').value.trim();if(!t)return;const i=S.interventions.find(x=>x.id===ui.id);i.comments.push({u:prenom(me().nom),t:Date.now(),txt:t});log(`a commenté « ${i.desc} »`);save();render()},
   delInt(){ask('Supprimer cette intervention ?',()=>{S.interventions=S.interventions.filter(x=>x.id!==ui.id);save();back()})},
-  listeOk(){const v=$('#lval').value.trim();if(!v)return toast('Indique un nom');const k=fen.k;if(!S.listes[k].includes(v))S.listes[k].push(v);log(`a ajouté « ${v} » aux ${k==='statuts'?'statuts':'priorités'}`);save();
+  listeOk(){const v=$('#lval').value.trim();if(!v)return toast('Indique un nom');const k=fen.k;if(!S.listes[k].includes(v))S.listes[k].push(v);log(`a ajouté « ${v} » aux ${k==='statuts'?'statuts':k==='etats'?'états':'priorités'}`);save();
     const s=fen.sel&&$('#'+fen.sel);if(s){s.innerHTML=optsL(k,v);s.dataset.v=v}fen.fait=true;fermer();if(!s)render();toast('Ajouté au menu')},
   lAdd(el){ouvrir({t:'liste',k:el.dataset.k,sel:null})},
   lSup(el){const k=el.dataset.k,v=S.listes[k][+el.dataset.i];ask(`Retirer « ${v} » du menu ? Les interventions qui l’ont déjà le gardent.`,()=>{S.listes[k]=S.listes[k].filter(x=>x!==v);save();render()})},

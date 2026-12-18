@@ -455,8 +455,8 @@ function lireInv(f){if(!f||!window.XLSX)return toast('Lecture impossible');const
 const USAGES=['Complet','Général + entretien (hors location)','Entretien seul'];
 let tx=0,ty=0;
 document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
-document.addEventListener('touchend',e=>{if(ui.route!=='art'||!ui.ctrlP||fen)return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
-  if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8&&!(e.target.closest&&e.target.closest('textarea,input,select')))ctrlGo(dx<0?1:-1)},{passive:true});
+document.addEventListener('touchend',e=>{if(fen||!((ui.route==='art'&&ui.ctrlP)||ui.route==='locP'))return;const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
+  if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.8&&!(e.target.closest&&e.target.closest('textarea,input,select')))(ui.route==='locP'?locGo:ctrlGo)(dx<0?1:-1)},{passive:true});
 function tic(){try{hVerif()}catch(e){}
   if(!me()||ui.route!=='heures'||(ui.hTab||'pointer')!=='pointer')return;{const q=hQui(),ec=S.heures.enCours[q],al=$('#halerte');if(al&&ec)al.innerHTML=hAlerte(Date.now()-ec.debut,hTot(q,minuit()))}const q=hQui(),ec=S.heures.enCours[q];const c=$('#hch');if(c&&ec)c.textContent=hms(Date.now()-ec.debut);const t=$('#htot');if(t&&q)t.textContent=hms(hTot(q,minuit()))}
 function majDrive(){S.drive.maj=Date.now();log(`a mis à jour le fichier « ${S.drive.fichier} » du Drive`);save()}
@@ -691,6 +691,7 @@ function vInter(){
 }
 function vIntForm(){
   return header('Signaler un problème')+`<div class="sec">
+  <label for="f_par">Signalé par</label><input id="f_par" list="l_users" value="${esc(prenom(me().nom))}" placeholder="Nom de la personne qui signale" autocomplete="off"><datalist id="l_users">${S.users.filter(u=>u.ok).map(u=>`<option value="${esc(prenom(u.nom))}">`).join('')}</datalist>
   <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions('')}</select>
   <label for="f_desc">Description</label><textarea id="f_desc" placeholder="Ex. Robinet qui fuit, dalle de plafond cassée…"></textarea>
   <div class="row"><div class="grow"><label for="f_nat">Nature</label><select id="f_nat">${NATURES.map(n=>`<option>${n}</option>`).join('')}</select></div>
@@ -704,7 +705,7 @@ function vIntDetail(){
   const i=S.interventions.find(x=>x.id===ui.id);if(!i)return header('Introuvable');
   return header('Intervention')+`<div class="sec">
   <div class="card"><div class="t">${esc(i.desc)}</div><div class="sub">${esc(pieceLabel(i.piece))}</div>
-  <div class="sub">${esc(i.nature)} · ${esc(i.cat)} · signalé le ${fdate(i.date)} par ${esc(i.par)}</div>
+  <div class="sub">${esc(i.nature)} · ${esc(i.cat)} · signalé le ${fdate(i.date)} par ${esc(i.par)}${i.saisi&&i.saisi!==i.par?` (saisi par ${esc(i.saisi)})`:''}</div>
   ${i.photo?`<img class="photo" src="${i.photo}" alt="">`:''}</div>
   <div class="row"><div class="grow"><label for="f_st">Statut</label><select id="f_st" data-l="statuts" data-v="${esc(i.statut)}">${optsL('statuts',i.statut)}</select></div>
   <div class="grow"><label for="f_prio">Priorité</label><select id="f_prio" data-l="prios" data-v="${esc(i.prio)}">${optsL('prios',i.prio)}</select></div></div>
@@ -767,23 +768,26 @@ function vLoc(){
   ${isStaff()&&l.statut!=='Terminée'?'<button class="btn ok" data-a="closeLoc">Clôturer la location</button>':''}
   ${isStaff()?'<button class="btn danger" data-a="delLoc">Supprimer la location</button>':''}</div></div>`;
 }
+function locGo(d){const ae=document.activeElement;if(ae&&ae.blur)ae.blur();const n=S.articles.filter(a=>a.piece===ui.pid).length,i=(ui.ai||0)+d;
+  if(i<0)return toast('Premier article de la pièce');if(i>=n)return toast('Dernier article : valide la pièce');ui.ai=i;render();window.scrollTo(0,0)}
 function vLocP(){
   const l=S.locations.find(x=>x.id===ui.id);if(!l)return header('Introuvable');
-  const ph=ui.ph||'E',pid=ui.pid,arts=S.articles.filter(a=>a.piece===pid),E=ph==='E';
-  const k=E?['eq','ee','re']:['sq','se','rs'];
+  const ph=ui.ph||'E',pid=ui.pid,arts=S.articles.filter(a=>a.piece===pid),E=ph==='E',n=arts.length,ai=Math.max(0,Math.min(ui.ai||0,n-1)),last=ai>=n-1;
+  const k=E?['eq','ee','re']:['sq','se','rs'];let corps='<div class="empty">Aucun article dans cette pièce.</div>';
+  if(n){const a=arts[ai],c=l.ctrl[a.id]||{},r=E?{q:a.qte,e:a.etat,t:'Inventaire'}:{q:vide(c.eq)?a.qte:c.eq,e:c.ee||a.etat,t:'Entrée'},d=E?ecartE(c,a):ecartS(c);
+    corps=`<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="locPrec" ${ai===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${ai+1} / ${n}</b></div><button class="btn small sec2" data-a="locSuiv" ${last?'disabled':''}>Suivant ›</button></div>
+    <div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>
+    <div class="card" ${d?`style="border-color:${E?'var(--orange)':'var(--alerte)'}"`:''}>
+    <div class="row"><div class="grow"><div class="t">${esc(a.nom)}</div><span class="ref">${r.t} : ${esc(r.q)} · ${esc(r.e)}</span></div></div>
+    <div class="ctrl2"><input type="number" min="0" inputmode="numeric" aria-label="Quantité" data-c="${a.id}" data-k="${k[0]}" value="${esc(c[k[0]]??'')}">
+    <select id="l_etat" aria-label="État" data-c="${a.id}" data-k="${k[1]}" data-l="etats" data-v="${esc(c[k[1]]||'')}">${optsL('etats',c[k[1]])}</select></div>
+    ${d?`<div class="diff" style="color:${E?'#a8610d':'var(--alerte)'}">${E?'Diffère de l’inventaire général':'Écart avec l’entrée'}</div>`:''}
+    <input data-c="${a.id}" data-k="${k[2]}" value="${esc(c[k[2]]||'')}" placeholder="Remarque" aria-label="Remarque" style="margin-top:8px;font-size:14px;padding:8px 10px"></div>`}
   return header(piece(pid).nom)+`<div class="sec">
   <div class="sub" style="margin:0 2px 8px">${E?'État des lieux d’entrée':'État des lieux de sortie'} · ${esc(l.nom)}</div>
   <div class="info">${E?'Pré-rempli avec l’inventaire général.':'Pré-rempli avec l’état constaté à l’entrée.'} Modifie seulement ce qui ne correspond pas.</div>
-  ${arts.length?arts.map(a=>{const c=l.ctrl[a.id]||{};const r=E?{q:a.qte,e:a.etat,t:'Inventaire'}:{q:vide(c.eq)?a.qte:c.eq,e:c.ee||a.etat,t:'Entrée'};
-    const d=E?ecartE(c,a):ecartS(c);
-    return `<div class="card" ${d?`style="border-color:${E?'var(--orange)':'var(--alerte)'}"`:''}>
-    <div class="row"><div class="grow"><div class="t">${esc(a.nom)}</div><span class="ref">${r.t} : ${esc(r.q)} · ${esc(r.e)}</span></div></div>
-    <div class="ctrl2"><input type="number" min="0" inputmode="numeric" aria-label="Quantité" data-c="${a.id}" data-k="${k[0]}" value="${esc(c[k[0]]??'')}">
-    <select aria-label="État" data-c="${a.id}" data-k="${k[1]}">${S.listes.etats.map(e=>`<option ${c[k[1]]===e?'selected':''}>${e}</option>`).join('')}</select></div>
-    ${d?`<div class="diff" style="color:${E?'#a8610d':'var(--alerte)'}">${E?'Diffère de l’inventaire général':'Écart avec l’entrée'}</div>`:''}
-    <input data-c="${a.id}" data-k="${k[2]}" value="${esc(c[k[2]]||'')}" placeholder="Remarque" aria-label="Remarque" style="margin-top:8px;font-size:14px;padding:8px 10px"></div>`}).join('')
-   :'<div class="empty">Aucun article dans cette pièce (extrait de test).</div>'}
-  <button class="btn ok" data-a="validerP">✔ Valider la pièce${l['ok'+ph][pid]?' (déjà validée)':''}</button></div>`;
+  ${corps}
+  ${!n||last?`<button class="btn ok" data-a="validerP">✔ Valider la pièce${l['ok'+ph][pid]?' (déjà validée)':''}</button>`:'<button class="btn" data-a="locSuiv">Suivant ›</button>'}</div>`;
 }
 
 /* ----- Administrateur (toi seul) ----- */
@@ -843,7 +847,7 @@ function initSig(){
 
 /* ---------- actions ---------- */
 function ctrlChange(e){
-  const l=S.locations.find(x=>x.id===ui.id);const el=e.target;
+  const l=S.locations.find(x=>x.id===ui.id);const el=e.target;if(el.value==='__add')return;
   l.ctrl[el.dataset.c]=l.ctrl[el.dataset.c]||{};l.ctrl[el.dataset.c][el.dataset.k]=el.value;
   save();const y=window.scrollY;render();window.scrollTo(0,y);
 }
@@ -866,6 +870,7 @@ const A={
   bat(el){ui.bat=el.dataset.v;ui.piece='';render()},
   invP(el){const p=el.dataset.p;ui.piece=p;if(!p)return render();const L=S.articles.filter(a=>a.piece===p&&vis(piece(a.piece),'inv'));
     if(!L.length){render();return toast('Aucun article : utilise ＋ Article')}go('art',{id:L[0].id,ctrlP:p})},
+  locSuiv(){locGo(1)},locPrec(){locGo(-1)},
   ctrlSuiv(){ctrlGo(1)},ctrlPrec(){ctrlGo(-1)},
   ctrlNew(){if(!majArt())return;go('art',{id:null,pre:ui.ctrlP,ctrlP:null})},
   statut(el){ui.statut=el.dataset.v;render()},
@@ -884,7 +889,7 @@ const A={
   openInt(el){go('intDet',{id:el.dataset.id})},
   saveInt(){
     const desc=$('#f_desc').value.trim();if(!desc)return toast('Décris le problème');
-    S.interventions.push({id:uid(),date:today(),piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:$('#f_st').value,par:prenom(me().nom),assigne:'',fin:'',photo:$('#f_photo').dataset.img||'',comments:[]});
+    S.interventions.push({id:uid(),date:today(),piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:$('#f_st').value,par:$('#f_par').value.trim()||prenom(me().nom),saisi:prenom(me().nom),assigne:'',fin:'',photo:$('#f_photo').dataset.img||'',comments:[]});
     log(`a signalé : ${desc}`);save();toast('Signalement envoyé');back()
   },
   saveIntDetail(){
@@ -896,7 +901,7 @@ const A={
   addCom(){const t=$('#f_com').value.trim();if(!t)return;const i=S.interventions.find(x=>x.id===ui.id);i.comments.push({u:prenom(me().nom),t:Date.now(),txt:t});log(`a commenté « ${i.desc} »`);save();render()},
   delInt(){ask('Supprimer cette intervention ?',()=>{S.interventions=S.interventions.filter(x=>x.id!==ui.id);save();back()})},
   listeOk(){const v=$('#lval').value.trim();if(!v)return toast('Indique un nom');const k=fen.k;if(!S.listes[k].includes(v))S.listes[k].push(v);log(`a ajouté « ${v} » aux ${k==='statuts'?'statuts':k==='etats'?'états':'priorités'}`);save();
-    const s=fen.sel&&$('#'+fen.sel);if(s){s.innerHTML=optsL(k,v);s.dataset.v=v}fen.fait=true;fermer();if(!s)render();toast('Ajouté au menu')},
+    const s=fen.sel&&$('#'+fen.sel);if(s){s.innerHTML=optsL(k,v);s.dataset.v=v}fen.fait=true;fermer();if(!s)render();else if(s.dataset.c)s.dispatchEvent(new Event('change'));toast('Ajouté au menu')},
   lAdd(el){ouvrir({t:'liste',k:el.dataset.k,sel:null})},
   lSup(el){const k=el.dataset.k,v=S.listes[k][+el.dataset.i];ask(`Retirer « ${v} » du menu ? Les interventions qui l’ont déjà le gardent.`,()=>{S.listes[k]=S.listes[k].filter(x=>x!==v);save();render()})},
   newLoc(){go('locNew',{bat:'BUZANCE'})},
@@ -909,7 +914,7 @@ const A={
     log(`a créé la location « ${nom} »`);save();toast('Location créée');back()
   },
   locPh(el){const l=S.locations.find(x=>x.id===ui.id);ui.ph=el.dataset.v;if(ui.ph==='S'){l.pieces.forEach(p=>preRemplir(l,p,'S'));save()}render()},
-  openLP(el){const l=S.locations.find(x=>x.id===ui.id);const ph=ui.ph||(nOk(l,'E')===l.pieces.length?'S':'E');preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph})},
+  openLP(el){const l=S.locations.find(x=>x.id===ui.id);const ph=ui.ph||(nOk(l,'E')===l.pieces.length?'S':'E');preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:0})},
   validerP(){const l=S.locations.find(x=>x.id===ui.id),ph=ui.ph;l['ok'+ph][ui.pid]=true;log(`a validé ${ph==='E'?'l’entrée':'la sortie'} de « ${piece(ui.pid).nom} » (${l.nom})`);
     const suiv=l.pieces.find(p=>!l['ok'+ph][p]);save();
     if(suiv){preRemplir(l,suiv,ph);save();ui.pid=suiv;render();window.scrollTo(0,0);toast('Pièce validée · pièce suivante')}else{back();window.scrollTo(0,0);toast('Toutes les pièces sont validées')}},

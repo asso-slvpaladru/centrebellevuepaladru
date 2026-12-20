@@ -813,7 +813,8 @@ function recapLoc(l){
   <h2 style="font-size:15px;margin:16px 0 6px">Signatures du locataire</h2>
   <div style="display:flex;margin:0 -6px">${box('Entrée',l.sigE,l.sigdE)}${box('Sortie',l.sigS,l.sigdS)}</div>
   <p style="font-size:11px;color:#555;margin-top:14px">Document édité le ${fdate(today())} par ${esc(prenom(me().nom))}.</p></div>`}
-function locGo(d){const ae=document.activeElement;if(ae&&ae.blur)ae.blur();const n=S.articles.filter(a=>a.piece===ui.pid).length,i=(ui.ai||0)+d;
+function locGo(d){const ae=document.activeElement;if(ae&&ae.blur)ae.blur();
+  const n=S.articles.filter(a=>a.piece===ui.pid&&(ui.vm?KUIS[a.cat]:!KUIS[a.cat])).length,cur=Math.max(0,Math.min(ui.ai||0,n-1)),i=cur+d;
   if(i<0)return toast('Premier article de la pièce');if(i>=n)return toast('Dernier article : valide la pièce');ui.ai=i;render();window.scrollTo(0,0)}
 function vLocP(){
   const l=S.locations.find(x=>x.id===ui.id);if(!l)return header('Introuvable');

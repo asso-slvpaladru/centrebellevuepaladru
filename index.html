@@ -110,7 +110,11 @@ canvas.sig{width:100%;height:150px;border:2px dashed var(--ligne);border-radius:
 .feuille th{background:var(--lac-clair);color:var(--lac)}
 .feuille .f{color:#2d6a2d;font-family:ui-monospace,monospace}
 .scroll{overflow-x:auto}
+/* récapitulatif visible seulement à l'impression */
+.recap{display:none}
 @media print{
+  .recap{display:block!important;font-family:Georgia,serif;color:#111;font-size:13px}
+  .recap table{width:100%;border-collapse:collapse;font-size:12px}.recap tr{break-inside:avoid}
   header.top,.fab,.noprint,.chips,.banner,.onglets{display:none!important}
   body{background:#fff}#app{padding:0;max-width:none}
   .card{break-inside:avoid}
@@ -386,6 +390,7 @@ function dessinFen(){
     <div class="acts">${S.heures.acts.map((a,i)=>`<button data-a="hSel" data-i="${i}" class="${fen.sel===a.n?'on':''}">${a.i} ${esc(a.n)}</button>`).join('')}</div>
     <div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="hGo" ${fen.sel?'':'disabled style="opacity:.5"'}>Démarrer</button></div>`;
   if(fen.t==='invprev'){const r=fen.res;h=`<h3>Importer l’inventaire</h3><p>${r.pcs.length} pièces · ${r.arts.length} articles</p><ul><li>${r.ajout} ajouté(s)</li><li>${r.modif} modifié(s)</li><li style="${r.sup>r.arts.length*0.2?'color:var(--alerte);font-weight:700':''}">${r.sup} supprimé(s)</li></ul><div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="invOk">Appliquer</button></div>`}
+  if(fen.t==='autrebat')h=`<h3>Location créée</h3><p>Un <b>autre bâtiment</b> est-il prévu pour le même groupe ou client ?</p><p class="sub">Il recevra la même référence suivie de (1), (2)…</p><div class="btns"><button class="btn sec2" data-a="autreNon">Non, terminé</button><button class="btn" data-a="autreOui">Oui, ajouter un bâtiment</button></div>`;
   if(fen.t==='astre')h=`<h3>Période arrêtée à 23:59</h3><p>Ta période « ${esc(fen.act)} » a été arrêtée automatiquement à minuit. Es-tu d’astreinte ? Une nouvelle période peut démarrer pour la nouvelle journée.</p><div class="btns"><button class="btn sec2" data-a="astreNon">Non, terminé</button><button class="btn" data-a="astreOui">Oui, nouvelle période</button></div>`;
   if(fen.t==='man'){const v=fen;h=`<div class="row"><h3 class="grow">${v.pid?'Modifier le pointage':'Ajouter un pointage'}</h3>${croix}</div>
     <label for="ms">Salarié</label><select id="ms" ${isStaff()?'':'disabled'}>${(isStaff()?salaries():[me()]).map(u=>`<option value="${u.id}" ${v.sal===u.id?'selected':''}>${esc(prenom(u.nom))}</option>`).join('')}</select>
@@ -471,7 +476,7 @@ const HA={
   invOk(){if(!isAdmin()||fen.t!=='invprev')return;const r=fen.res;S.pieces=r.pcs;S.articles=r.arts;triPieces();r.arts.forEach(a=>{if(a.etat&&!S.listes.etats.includes(a.etat))S.listes.etats.push(a.etat)});log(`a importé l’inventaire (${r.ajout} ajoutés, ${r.modif} modifiés, ${r.sup} supprimés)`);save();fermer();render();toast('Inventaire mis à jour')},
   invExp(){if(!isAdmin()||!window.XLSX)return;const bn=x=>x.batn||BAT[x.bat]||x.bat,rk=new Map(S.pieces.map((p,i)=>[p.id,i]));
     const P=S.pieces.map(x=>({'ID pièce':x.id,'Bâtiment':bn(x),'Niveau':x.niveau,'Pièce':x.nom,'Ordre bât.':x.ob||'','Ordre niveau':x.on||'','Ordre pièce':x.op||'','Usage':x.usage||'Complet'}));
-    const A=S.articles.slice().sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999)).map(a=>{const q=piece(a.piece);return{'ID article':a.id,'ID pièce':a.piece,'Bâtiment':bn(q),'Pièce':q.nom,'Catégorie':a.cat,'Désignation':a.nom,'Quantité':a.qte,'État':a.etat,'Observations':a.obs||''}});
+    const A=S.articles.slice().sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999)).map(a=>{const q=piece(a.piece);return{'ID article':a.id,'ID pièce':a.piece,'Bâtiment':bn(q),'Pièce':q.nom,'Catégorie':a.cat,'Désignation':a.nom,'Quantité':a.qte,'État':a.etat,'Observations':a.obs||'','Ajouté par':a.par||''}});
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P),'Pièces');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(A),'Articles');
     XLSX.writeFile(wb,'Inventaire_Bellevue_'+new Date().toISOString().slice(0,10)+'.xlsx');log('a exporté l’inventaire')},
   hActAdd(){const n=$('#nact').value.trim();if(!n)return toast('Indique un nom');if(S.heures.acts.some(a=>a.n===n))return toast('Cette activité existe déjà');S.heures.acts.push({i:$('#nico').value.trim()||'📌',n});log(`a ajouté l’activité « ${n} »`);save();render();toast('Activité ajoutée')},
@@ -576,7 +581,7 @@ const pieceLabel=id=>{const p=piece(id);return `${BAT[p.bat]||p.bat} · ${p.nom}
 /* ---------- navigation ---------- */
 const UI0=()=>({route:'home',bat:'',piece:'',q:'',statut:'À faire',id:null,hist:[]});
 let ui=UI0();
-function go(route,extra={}){ui.hist.push({...ui});ui={...ui,route,...extra,hist:ui.hist};render();window.scrollTo(0,0)}
+function go(route,extra={}){ui.hist.push({...ui});const rs=route==='inv'&&!('bat' in extra)?{bat:'',piece:'',vl:false,q:''}:{};ui={...ui,route,...rs,...extra,hist:ui.hist};render();window.scrollTo(0,0)}
 function back(){const h=ui.hist.pop();if(h){ui={...h,hist:ui.hist}}else{ui.route='home'}render()}
 function header(title,withBack=true){
   return `<header class="top">${withBack?'<button data-a="back">‹ Retour</button>':''}<h1>${esc(title)}</h1>${me()?`<span class="chip-user">${esc(prenom(me().nom))}</span>`:''}</header>`;
@@ -625,17 +630,18 @@ function vInv(){
   const byPiece={};arts.forEach(a=>(byPiece[a.piece]=byPiece[a.piece]||[]).push(a));
   const rk=new Map(S.pieces.map((p,i)=>[p.id,i])),ids=Object.keys(byPiece).sort((a,b)=>(rk.has(a)?rk.get(a):9999)-(rk.has(b)?rk.get(b):9999));
   const nb=pid=>S.articles.filter(a=>a.piece===pid).length;
-  const boutons=ui.bat?`<div class="pgrid"><button class="pb ${!ui.piece?'on':''}" data-a="invP" data-p=""><span class="t">Toutes les pièces</span><span class="sub">${S.articles.filter(a=>batOf(a.piece)===ui.bat&&vis(piece(a.piece),'inv')).length} articles</span></button>${S.pieces.filter(p=>p.bat===ui.bat&&vis(p,'inv')).map(p=>`<button class="pb ${ui.piece===p.id?'on':''}" data-a="invP" data-p="${p.id}"><span class="t">${esc(p.nom)}</span><span class="sub">${esc(p.niveau)} · ${nb(p.id)} article${nb(p.id)>1?'s':''}</span></button>`).join('')}</div>`
-    :'<div class="info">Choisis un bâtiment pour voir ses pièces.</div>';
-  return header('Inventaire')+batChips()+
+  const liste=!!(q||ui.vl||ui.piece),nbp=b=>S.pieces.filter(p=>p.bat===b&&vis(p,'inv')).length,nba=b=>S.articles.filter(a=>batOf(a.piece)===b&&vis(piece(a.piece),'inv')).length;
+  const boutons=liste?'':(ui.bat?`<div class="pgrid">${S.pieces.filter(p=>p.bat===ui.bat&&vis(p,'inv')).map(p=>`<button class="pb" data-a="invP" data-p="${p.id}"><span class="t">${esc(p.nom)}</span><span class="sub">${esc(p.niveau)} · ${nb(p.id)} article${nb(p.id)>1?'s':''}</span></button>`).join('')}</div><button class="btn sec2" style="margin-top:10px" data-a="invAll">Voir tous les articles du bâtiment</button>`
+    :`<div class="pgrid">${Object.entries(BAT).map(([k,v])=>`<button class="pb" data-a="invBat" data-b="${k}"><span class="t">${v}</span><span class="sub">${nbp(k)} pièces · ${nba(k)} articles</span></button>`).join('')}</div>`);
+  return header(ui.bat&&!liste?BAT[ui.bat]:'Inventaire')+(liste?batChips():'')+
   `<div class="sec" style="padding-top:6px">${boutons}
   <input id="q" style="margin-top:12px" placeholder="Rechercher (chaise, frigo, lit…)" value="${esc(ui.q)}">
-  ${ids.length?ids.map(p=>`<div class="pieceh">${esc(pieceLabel(p))}</div>${byPiece[p].map((a,i,A)=>`${KUIS[a.cat]&&(i===0||A[i-1].cat!==a.cat)?`<div class="sub" style="margin:10px 2px 4px;font-weight:700">${KUIS[a.cat]} ${esc(a.cat)}</div>`:''}
+  ${!liste?'':(ids.length?ids.map(p=>`<div class="pieceh">${esc(pieceLabel(p))}</div>${byPiece[p].map((a,i,A)=>`${KUIS[a.cat]&&(i===0||A[i-1].cat!==a.cat)?`<div class="sub" style="margin:10px 2px 4px;font-weight:700">${KUIS[a.cat]} ${esc(a.cat)}</div>`:''}
     <div class="card tap" data-a="editArt" data-id="${a.id}"><div class="row">
       ${a.photo?`<img class="thumb" src="${a.photo}" alt="">`:''}
       <div class="grow"><div class="t">${esc(a.nom)}</div><div class="sub">${a.obs?esc(a.obs):'&nbsp;'}</div></div>
       <div style="text-align:right"><div class="t">× ${a.qte}</div><span class="badge ${badgeEtat(a.etat)}">${esc(a.etat||'à contrôler')}</span></div>
-    </div></div>`).join('')}`).join(''):`<div class="empty">${ui.piece?'Aucun article dans cette pièce.':'Aucun article trouvé.'}</div>`}
+    </div></div>`).join('')}`).join(''):`<div class="empty">Aucun article trouvé.</div>`)}
   </div><button class="fab" data-a="newArt">＋ Article</button>`;
 }
 const badgeEtat=e=>e==='Normal'?'ok':e==='Moyen'||e==='Vétuste'?'prev':'imp';
@@ -656,7 +662,7 @@ function vArt(){
   const barre=L?`<div class="pieceh" style="margin-top:0">${esc(pieceLabel(a.piece))}</div>${KUIS[a.cat]?`<div style="margin:0 0 8px"><span class="badge neu" style="font-size:14px">${KUIS[a.cat]} ${esc(a.cat)}</span></div>`:''}
   <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="ctrlPrec" ${i===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${i+1} / ${L.length}</b></div><button class="btn small sec2" data-a="ctrlSuiv">${last?'Terminer ✓':'Suivant ›'}</button></div>
   <div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>`:'';
-  return header(isNew?'Nouvel article':L?'Contrôle':'Article')+`<div class="sec">${barre}
+  return header(isNew?'Nouvel article':L?'Contrôle':'Article')+`<div class="sec">${barre}${!isNew&&a.par?`<div class="sub" style="margin-bottom:6px">Ajouté par ${esc(a.par)}${a.dt?' le '+fdate(a.dt):''}</div>`:''}
   <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(a.piece,'inv')}</select>
   <label for="f_nom">Désignation</label><input id="f_nom" value="${esc(a.nom)}" placeholder="Ex. Chaise, Frigo, Drap housse">
   ${(S.articles.some(x=>x.piece===a.piece&&KUIS[x.cat])||/cuisine|plonge|réfectoire/i.test(piece(a.piece).nom))?`<label for="f_cat">Type</label><select id="f_cat">${['Vaisselle','Ustensiles de cuisine','Autre'].map(c=>`<option ${c===a.cat?'selected':''}>${c}</option>`).join('')}</select>`:''}
@@ -726,15 +732,18 @@ function vLocs(){
   return header('Locations')+`<div class="sec">${S.locations.length?S.locations.slice().reverse().map(l=>`
   <div class="card tap" data-a="openLoc" data-id="${l.id}"><div class="row"><div class="grow"><div class="t">${esc(l.nom)}</div>
   <div class="sub">${BAT[l.bat]} · ${fdate(l.debut)} → ${fdate(l.fin)}</div><div class="sub">${l.pieces.length} pièces louées · entrée ${nOk(l,'E')+nOkV(l,'E')}/${tot(l)} · sortie ${nOk(l,'S')+nOkV(l,'S')}/${tot(l)}</div></div>
-  <span class="badge ${l.statut==='Terminée'?'ok':''}">${l.statut}</span></div></div>`).join(''):'<div class="empty">Aucune location.</div>'}</div>
+  <span class="badge ${l.statut==='Terminée'?'ok':''}">${l.statut}</span>${isAdmin()&&l.statut==='Terminée'?`<button class="btn small danger" style="margin-left:8px" data-a="delLocL" data-id="${l.id}" aria-label="Supprimer">🗑</button>`:''}</div></div>`).join(''):'<div class="empty">Aucune location.</div>'}</div>
   <button class="fab" data-a="newLoc">＋ Location</button>`;
 }
+const locBase=d=>{const [y,m]=(d||today()).split('-'),pre=`Loc ${y}/${m}/`;return pre+String(S.locations.reduce((t,l)=>{const g=l.grp||'';return g.startsWith(pre)?Math.max(t,+g.slice(pre.length)||0):t},0)+1).padStart(2,'0')};
+const locRef=d=>{if(ui.grp){const n=S.locations.filter(l=>l.grp===ui.grp).length;return{grp:ui.grp,nom:n?`${ui.grp} (${n})`:ui.grp}}const g=locBase(d);return{grp:g,nom:g}};
+function refLoc(){const e=$('#f_ref');if(e)e.textContent=locRef($('#f_d1').value).nom}
 function vLocForm(){
-  const bat=ui.bat||'BUZANCE';
-  return header('Nouvelle location')+`<div class="sec">
-  <label for="f_nom">Locataire / groupe</label><input id="f_nom" placeholder="Nom du groupe">
+  const bat=ui.bat||'BUZANCE',d1=ui.d1||today(),d2=ui.d2||d1,r=locRef(d1);
+  return header(ui.grp?'Autre bâtiment':'Nouvelle location')+`<div class="sec">
+  <label>Référence</label><div class="card" style="margin-top:4px"><div class="t" id="f_ref">${esc(r.nom)}</div><div class="sub">Attribuée automatiquement${ui.grp?' · même groupe que '+esc(ui.grp):''}</div></div>
   <label for="f_bat">Bâtiment</label><select id="f_bat">${Object.entries(BAT).filter(([k])=>k!=='EXT').map(([k,v])=>`<option value="${k}" ${k===bat?'selected':''}>${v}</option>`).join('')}</select>
-  <div class="row"><div class="grow"><label for="f_d1">Début</label><input id="f_d1" type="date" value="${today()}"></div><div class="grow"><label for="f_d2">Fin</label><input id="f_d2" type="date" value="${today()}"></div></div>
+  <div class="row"><div class="grow"><label for="f_d1">Début</label><input id="f_d1" type="date" value="${d1}" onchange="ui.d1=this.value;refLoc()"></div><div class="grow"><label for="f_d2">Fin</label><input id="f_d2" type="date" value="${d2}" onchange="ui.d2=this.value"></div></div>
   <div class="row" style="margin-top:12px"><label class="grow" style="margin:0">Pièces louées (toutes cochées, décoche celles qui ne sont pas louées)</label><button class="btn small sec2" data-a="toutCocher">Tout cocher / décocher</button></div>
   ${S.pieces.filter(p=>p.bat===bat&&vis(p,'loc')).map(p=>`<label class="ck"><input type="checkbox" class="pc" value="${p.id}" checked> ${esc(p.nom)}</label>`).join('')}
   <label class="ck" style="margin-top:10px"><input type="checkbox" id="f_vais"> Contrôler aussi la vaisselle et les ustensiles (contrôle séparé, activable ou annulable plus tard)</label>
@@ -758,7 +767,7 @@ const MSG_S='L’état de sortie doit être terminé avant de clôturer la locat
 const vide=v=>v===undefined||v===null||v==='';
 function preRemplir(l,pid,ph){S.articles.filter(a=>a.piece===pid).forEach(a=>{const c=l.ctrl[a.id]=l.ctrl[a.id]||{};
   if(ph==='E'){if(vide(c.eq))c.eq=a.qte;if(!c.ee)c.ee=a.etat}
-  else{if(vide(c.sq))c.sq=vide(c.eq)?a.qte:c.eq;if(!c.se)c.se=c.ee||a.etat}})}
+  else{if(vide(c.sq))c.sq=vide(c.eq)?a.qte:c.eq;if(!c.se)c.se=c.ee||a.etat;if(!c.rs&&c.re)c.rs=c.re}})}
 const ecartS=c=>!vide(c.sq)&&(String(c.sq)!==String(vide(c.eq)?'':c.eq)||c.se!==c.ee);
 const ecartE=(c,a)=>!vide(c.eq)&&(+c.eq!==a.qte||c.ee!==a.etat);
 const ecartsPiece=(l,pid)=>S.articles.filter(a=>a.piece===pid&&!KUIS[a.cat]&&l.okS[pid]&&ecartS(l.ctrl[a.id]||{})).length;
@@ -767,7 +776,7 @@ function vLoc(){
   const ph=ui.ph==='S'&&!entreeOk(l)?'E':(ui.ph||(entreeOk(l)?'S':'E'));
   const ecarts=l.pieces.reduce((t,p)=>t+ecartsPiece(l,p),0)+ecartsV(l);
   const sig=l['sig'+ph];
-  return header(l.nom)+`<div class="sec" style="padding-bottom:0">
+  return header(l.nom)+`<div class="noprint"><div class="sec" style="padding-bottom:0">
   <div class="card"><div class="t">${esc(l.nom)}</div><div class="sub">${BAT[l.bat]} · du ${fdate(l.debut)} au ${fdate(l.fin)}</div>
   <div class="sub">Statut : <b>${l.statut}</b> · Écarts à la sortie : <b style="color:${ecarts?'var(--alerte)':'var(--ok)'}">${ecarts}</b></div>${l.obs?`<div class="sub">${esc(l.obs)}</div>`:''}
   <div class="sub">🍽️ Contrôle vaisselle et ustensiles : <b>${l.vais?'activé':'désactivé'}</b></div>${isStaff()&&l.statut!=='Terminée'?`<button class="btn small sec2" style="margin-top:8px" data-a="locVais">${l.vais?'Désactiver':'Activer'} le contrôle vaisselle</button>`:''}</div></div>
@@ -784,8 +793,26 @@ function vLoc(){
   ${sig?`<div class="sub" style="margin-top:8px">Signature enregistrée :</div><img src="${sig}" alt="Signature" style="max-width:260px;border:1px solid var(--ligne);border-radius:8px;background:#fff">`:''}
   <div class="noprint"><button class="btn sec2" data-a="print" ${phOk(l,ph)?'':'style="opacity:.5"'}>${phOk(l,ph)?'':'🔒 '}🖨️ Imprimer / enregistrer en PDF</button>
   ${isStaff()&&l.statut!=='Terminée'?'<button class="btn ok" data-a="closeLoc">Clôturer la location</button>':''}
-  ${isStaff()?'<button class="btn danger" data-a="delLoc">Supprimer la location</button>':''}</div></div>`;
+  ${isAdmin()||(isStaff()&&l.statut!=='Terminée')?'<button class="btn danger" data-a="delLoc">Supprimer la location</button>':''}</div></div></div>`+recapLoc(l);
 }
+function recapLoc(l){
+  const RT='style="padding:4px 6px;border-bottom:1px solid #ccc;vertical-align:top"',TH='style="padding:5px 6px;text-align:left;border-bottom:2px solid #111"',okf=(ph,k)=>k.startsWith('V:')?!!l['ok'+ph][k]:pOk(l,ph,k);
+  const rows=l.pieces.map(p=>({t:piece(p).nom,A:S.articles.filter(a=>a.piece===p&&!KUIS[a.cat]),k:p})).concat(vUnits(l).map(p=>({t:'🍽️ '+piece(p).nom+' (vaisselle)',A:S.articles.filter(a=>a.piece===p&&KUIS[a.cat]),k:'V:'+p})));
+  const ec=[];rows.forEach(r=>{if(l.okS[r.k])r.A.forEach(a=>{const c=l.ctrl[a.id]||{};if(ecartS(c))ec.push({p:r.t,a:a.nom,e:`${c.eq??''} · ${c.ee||''}${c.re?' · '+c.re:''}`,s:`${c.sq??''} · ${c.se||''}${c.rs?' · '+c.rs:''}`})})});
+  const box=(t,img,d)=>`<div style="flex:1;border:1px solid #111;height:112px;padding:6px;margin:0 6px"><div style="font-size:11px">${t}${d?' · '+fdate(d):''}</div>${img?`<img src="${img}" alt="" style="max-height:82px;max-width:100%">`:'<div style="color:#777;font-size:12px;margin-top:34px;text-align:center">Non signé</div>'}</div>`;
+  return `<div class="recap"><div style="font-size:11px;letter-spacing:.1em">CENTRE BELLEVUE · PALADRU</div>
+  <h1 style="font-size:22px;margin:4px 0 10px">État des lieux · récapitulatif</h1>
+  <table><tr><td ${RT}><b>Référence</b></td><td ${RT}>${esc(l.nom)}</td><td ${RT}><b>Bâtiment</b></td><td ${RT}>${BAT[l.bat]}</td></tr>
+  <tr><td ${RT}><b>Période</b></td><td ${RT}>du ${fdate(l.debut)} au ${fdate(l.fin)}</td><td ${RT}><b>Statut</b></td><td ${RT}>${l.statut}</td></tr></table>
+  ${l.obs?`<p><b>Observations :</b> ${esc(l.obs)}</p>`:''}
+  <h2 style="font-size:15px;margin:16px 0 6px">Synthèse par pièce</h2>
+  <table><tr><th ${TH}>Pièce</th><th ${TH}>Articles</th><th ${TH}>Entrée</th><th ${TH}>Sortie</th><th ${TH}>Écarts</th></tr>
+  ${rows.map(r=>`<tr><td ${RT}>${esc(r.t)}</td><td ${RT}>${r.A.length}</td><td ${RT}>${okf('E',r.k)?'✔':'—'}</td><td ${RT}>${okf('S',r.k)?'✔':'—'}</td><td ${RT}>${ec.filter(x=>x.p===r.t).length}</td></tr>`).join('')}</table>
+  <h2 style="font-size:15px;margin:16px 0 6px">Écarts constatés à la sortie (${ec.length})</h2>
+  ${ec.length?`<table><tr><th ${TH}>Pièce</th><th ${TH}>Article</th><th ${TH}>Entrée (qté · état · remarque)</th><th ${TH}>Sortie (qté · état · remarque)</th></tr>${ec.map(x=>`<tr><td ${RT}>${esc(x.p)}</td><td ${RT}>${esc(x.a)}</td><td ${RT}>${esc(x.e)}</td><td ${RT}>${esc(x.s)}</td></tr>`).join('')}</table>`:'<p>Aucun écart constaté.</p>'}
+  <h2 style="font-size:15px;margin:16px 0 6px">Signatures du locataire</h2>
+  <div style="display:flex;margin:0 -6px">${box('Entrée',l.sigE,l.sigdE)}${box('Sortie',l.sigS,l.sigdS)}</div>
+  <p style="font-size:11px;color:#555;margin-top:14px">Document édité le ${fdate(today())} par ${esc(prenom(me().nom))}.</p></div>`}
 function locGo(d){const ae=document.activeElement;if(ae&&ae.blur)ae.blur();const n=S.articles.filter(a=>a.piece===ui.pid).length,i=(ui.ai||0)+d;
   if(i<0)return toast('Premier article de la pièce');if(i>=n)return toast('Dernier article : valide la pièce');ui.ai=i;render();window.scrollTo(0,0)}
 function vLocP(){
@@ -886,9 +913,9 @@ const A={
   async logout(){await sb.auth.signOut();if(canal){sb.removeChannel(canal);canal=null}S=blank();ui=UI0();render()},
   to(el){go(el.dataset.r,{bat:'',piece:'',q:''})},
   bat(el){ui.bat=el.dataset.v;ui.piece='';render()},
-  invP(el){const p=el.dataset.p;ui.piece=p;if(!p)return render();const L=S.articles.filter(a=>a.piece===p&&vis(piece(a.piece),'inv'));
-    if(!L.length){render();return toast('Aucun article : utilise ＋ Article')}go('art',{id:L[0].id,ctrlP:p})},
-  locSuiv(){locGo(1)},locPrec(){locGo(-1)},
+  invP(el){const p=el.dataset.p,L=S.articles.filter(a=>a.piece===p&&vis(piece(a.piece),'inv'));if(!L.length)return toast('Aucun article dans cette pièce : utilise ＋ Article');go('art',{id:L[0].id,ctrlP:p})},
+  invBat(el){go('inv',{bat:el.dataset.b,piece:'',vl:false,q:''})},
+  invAll(){ui.vl=true;render()},
   ctrlSuiv(){ctrlGo(1)},ctrlPrec(){ctrlGo(-1)},
   ctrlNew(){if(!majArt())return;go('art',{id:null,pre:ui.ctrlP,ctrlP:null})},
   statut(el){ui.statut=el.dataset.v;render()},
@@ -897,7 +924,7 @@ const A={
   saveArt(){
     const nom=$('#f_nom').value.trim();if(!nom)return toast('Indique une désignation');
     let a=S.articles.find(x=>x.id===ui.id);const isNew=!a;
-    if(!a){a={id:uid(),photo:'',log:[]};S.articles.push(a)}
+    if(!a){a={id:uid(),photo:'',log:[],par:prenom(me().nom),dt:today()};S.articles.push(a)}
     Object.assign(a,{piece:$('#f_piece').value,nom,cat:$('#f_cat')?$('#f_cat').value:(a.cat||'Autre'),qte:+$('#f_qte').value||0,etat:$('#f_etat').value,obs:$('#f_obs').value});
     const img=$('#f_photo').dataset.img;if(img)a.photo=img;
     log(`${isNew?'a ajouté':'a modifié'} « ${nom} » (${piece(a.piece).nom})`);save();toast('Enregistré');back()
@@ -922,14 +949,16 @@ const A={
     const s=fen.sel&&$('#'+fen.sel);if(s){s.innerHTML=optsL(k,v);s.dataset.v=v}fen.fait=true;fermer();if(!s)render();else if(s.dataset.c)s.dispatchEvent(new Event('change'));toast('Ajouté au menu')},
   lAdd(el){ouvrir({t:'liste',k:el.dataset.k,sel:null})},
   lSup(el){const k=el.dataset.k,v=S.listes[k][+el.dataset.i];ask(`Retirer « ${v} » du menu ? Les interventions qui l’ont déjà le gardent.`,()=>{S.listes[k]=S.listes[k].filter(x=>x!==v);save();render()})},
-  newLoc(){go('locNew',{bat:'BUZANCE'})},
+  newLoc(){go('locNew',{bat:'BUZANCE',grp:'',d1:'',d2:''})},
+  autreNon(){fermer();back()},
+  autreOui(){const f=fen;fermer();const ks=Object.keys(BAT).filter(k=>k!=='EXT');ui.grp=f.grp;ui.d1=f.d1;ui.d2=f.d2;ui.bat=ks[(ks.indexOf(f.bat)+1)%ks.length];render();window.scrollTo(0,0)},
   openLoc(el){go('loc',{id:el.dataset.id,ph:''})},
   toutCocher(){const c=[...document.querySelectorAll('.pc')],t=c.some(x=>!x.checked);c.forEach(x=>x.checked=t)},
   saveLoc(){
-    const nom=$('#f_nom').value.trim();if(!nom)return toast('Indique le locataire');
+    const r=locRef($('#f_d1').value),nom=r.nom;
     const pcs=[...document.querySelectorAll('.pc:checked')].map(x=>x.value);if(!pcs.length)return toast('Choisis au moins une pièce');
-    S.locations.push({vais:!!($('#f_vais')&&$('#f_vais').checked),id:uid(),nom,bat:$('#f_bat').value,debut:$('#f_d1').value,fin:$('#f_d2').value,pieces:pcs,obs:$('#f_obs').value,ctrl:{},okE:{},okS:{},sigE:'',sigS:'',statut:'En cours'});
-    log(`a créé la location « ${nom} »`);save();toast('Location créée');back()
+    S.locations.push({grp:r.grp,vais:!!($('#f_vais')&&$('#f_vais').checked),id:uid(),nom,bat:$('#f_bat').value,debut:$('#f_d1').value,fin:$('#f_d2').value,pieces:pcs,obs:$('#f_obs').value,ctrl:{},okE:{},okS:{},sigE:'',sigS:'',statut:'En cours'});
+    log(`a créé la location « ${nom} »`);save();toast('Location créée');ouvrir({t:'autrebat',grp:r.grp,d1:$('#f_d1').value,d2:$('#f_d2').value,bat:$('#f_bat').value})
   },
   locPh(el){const l=S.locations.find(x=>x.id===ui.id);if(el.dataset.v==='S'&&!entreeOk(l))return toast(MSG_E);ui.ph=el.dataset.v;if(ui.ph==='S'){l.pieces.forEach(p=>preRemplir(l,p,'S'));save()}render()},
   openLP(el){const l=S.locations.find(x=>x.id===ui.id);const ph=ui.ph==='S'&&!entreeOk(l)?'E':(ui.ph||(entreeOk(l)?'S':'E'));if(ph==='S'&&!entreeOk(l))return toast(MSG_E);preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:0,vm:false})},
@@ -939,10 +968,11 @@ const A={
     const suiv=(vm?vUnits(l):l.pieces).find(p=>vm?!l['ok'+ph]['V:'+p]:!pOk(l,ph,p));save();
     if(suiv){preRemplir(l,suiv,ph);save();ui.pid=suiv;ui.ai=0;render();window.scrollTo(0,0);toast('Validé · suite')}else{back();window.scrollTo(0,0);toast(vm?'Vaisselle validée':'Toutes les pièces sont validées')}},
   clearSig(){const c=$('#sig');sigCtx.clearRect(0,0,c.width,c.height)},
-  saveSig(){const l=S.locations.find(x=>x.id===ui.id);if(!entreeOk(l))return toast(MSG_E);const ph=ui.ph||(entreeOk(l)?'S':'E');l['sig'+ph]=$('#sig').toDataURL('image/png');log(`a enregistré la signature (${ph==='E'?'entrée':'sortie'}) de « ${l.nom} »`);save();toast('Signature enregistrée');render()},
+  saveSig(){const l=S.locations.find(x=>x.id===ui.id);if(!entreeOk(l))return toast(MSG_E);const ph=ui.ph||(entreeOk(l)?'S':'E');if(ph==='S'&&!sortieOk(l))return toast('Termine d’abord l’état de sortie : toutes les pièces validées.');l['sig'+ph]=$('#sig').toDataURL('image/png');l['sigd'+ph]=today();log(`a enregistré la signature (${ph==='E'?'entrée':'sortie'}) de « ${l.nom} »`);save();toast('Signature enregistrée');render()},
   print(){const l=S.locations.find(x=>x.id===ui.id);if(l){const ph=ui.ph==='S'&&!entreeOk(l)?'E':(ui.ph||(entreeOk(l)?'S':'E'));if(!phOk(l,ph))return toast(MSG_P)}try{window.print()}catch(e){toast('Impression indisponible dans cette vue')}},
   closeLoc(){const l=S.locations.find(x=>x.id===ui.id);if(!entreeOk(l))return toast(MSG_E);if(!sortieOk(l))return toast(MSG_S);ask('Clôturer cette location ?',()=>{l.statut='Terminée';log(`a clôturé « ${l.nom} »`);save();back()})},
-  delLoc(){ask('Supprimer cette location ?',()=>{S.locations=S.locations.filter(x=>x.id!==ui.id);save();back()})},
+  delLoc(){if(!isAdmin()&&S.locations.find(x=>x.id===ui.id).statut==='Terminée')return;const id=ui.id;ask('Supprimer cette location ?',()=>{log('a supprimé une location');S.locations=S.locations.filter(x=>x.id!==id);save();back()})},
+  delLocL(el){if(!isAdmin())return;const id=el.dataset.id;ask('Supprimer définitivement cette location terminée ?',()=>{log('a supprimé une location terminée');S.locations=S.locations.filter(x=>x.id!==id);save();render()})},
   /* comptes */
   newCompte(){ouvrir({t:'compte',id:null,v:{nom:'',email:'',mdp:'',role:'Salarié',ok:true,acces:{heures:true}}})},
   editCompte(el){const u=S.users.find(x=>x.id===el.dataset.id);ouvrir({t:'compte',id:u.id,v:copie(u)})},

@@ -917,6 +917,7 @@ const A={
   invP(el){const p=el.dataset.p,L=S.articles.filter(a=>a.piece===p&&vis(piece(a.piece),'inv'));if(!L.length)return toast('Aucun article dans cette pièce : utilise ＋ Article');go('art',{id:L[0].id,ctrlP:p})},
   invBat(el){go('inv',{bat:el.dataset.b,piece:'',vl:false,q:''})},
   invAll(){ui.vl=true;render()},
+  locSuiv(){locGo(1)},locPrec(){locGo(-1)},
   ctrlSuiv(){ctrlGo(1)},ctrlPrec(){ctrlGo(-1)},
   ctrlNew(){if(!majArt())return;go('art',{id:null,pre:ui.ctrlP,ctrlP:null})},
   statut(el){ui.statut=el.dataset.v;render()},

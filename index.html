@@ -66,6 +66,7 @@ textarea{min-height:80px;resize:vertical}
 .btn.danger{background:#f8dcd5;color:var(--alerte)}
 .btn.small{display:inline-block;width:auto;padding:8px 12px;margin:0;font-size:14px;border-radius:10px}
 .lien{background:none;border:0;color:var(--lac);font:inherit;font-weight:650;text-decoration:underline;padding:10px 0;cursor:pointer}
+.pbar{height:10px;background:#dfe6e9;border-radius:99px;overflow:hidden}.pbar>i{display:block;height:100%;background:#7fa83a;border-radius:99px}
 .backb{position:fixed;left:max(16px,calc(50% - 344px));bottom:max(18px,env(safe-area-inset-bottom));z-index:6;background:var(--lac);color:#fff;border:0;border-radius:99px;padding:14px 20px;font-size:16px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.25)}
 #app{padding-bottom:84px}
 .fab{position:fixed;right:max(16px,calc(50% - 344px));bottom:max(18px,env(safe-area-inset-bottom));background:var(--pre);color:#1b2a05;border:0;border-radius:99px;padding:15px 20px;font-size:16px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,.2)}
@@ -649,6 +650,7 @@ function vInv(){
 }
 const badgeEtat=e=>e==='Normal'?'ok':e==='Moyen'||e==='Vétuste'?'prev':'imp';
 
+const pbar=(v,t,lbl)=>`<div style="margin:6px 0 10px"><div class="row" style="font-size:13px;color:var(--gris)"><span class="grow">${lbl}</span><b>${v} / ${t}</b></div><div class="pbar"><i style="width:${t?Math.round(100*v/t):0}%"></i></div></div>`;
 const KUIS={'Vaisselle':'🍽️','Ustensiles de cuisine':'🍳'};
 const ctrlIds=()=>S.articles.filter(a=>a.piece===ui.ctrlP).map(a=>a.id);
 function majArt(){const a=S.articles.find(x=>x.id===ui.id);if(!a)return true;const nom=$('#f_nom').value.trim();if(!nom){toast('Indique une désignation');return false}
@@ -664,10 +666,10 @@ function vArt(){
   const isNew=!S.articles.find(x=>x.id===ui.id),L=ui.ctrlP&&!isNew?ctrlIds():null,i=L?L.indexOf(ui.id):-1,last=L&&i===L.length-1;
   const barre=L?`<div class="pieceh" style="margin-top:0">${esc(pieceLabel(a.piece))}</div>${KUIS[a.cat]?`<div style="margin:0 0 8px"><span class="badge neu" style="font-size:14px">${KUIS[a.cat]} ${esc(a.cat)}</span></div>`:''}
   <div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="ctrlPrec" ${i===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${i+1} / ${L.length}</b></div><button class="btn small sec2" data-a="ctrlSuiv">${last?'Terminer ✓':'Suivant ›'}</button></div>
-  <div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>`:'';
+  ${pbar(i+1,L.length,'Avancement de la pièce')}<div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>`:'';
   return header(isNew?'Nouvel article':L?'Contrôle':'Article')+`<div class="sec">${barre}${!isNew&&a.par?`<div class="sub" style="margin-bottom:6px">Ajouté par ${esc(a.par)}${a.dt?' le '+fdate(a.dt):''}</div>`:''}
   <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(a.piece,'inv')}</select>
-  <label for="f_nom">Désignation</label><input id="f_nom" value="${esc(a.nom)}" placeholder="Ex. Chaise, Frigo, Drap housse">
+  <label for="f_nom" style="font-size:19px;font-weight:800;color:var(--lac)">Désignation</label><input id="f_nom" style="font-size:19px;font-weight:700" value="${esc(a.nom)}" placeholder="Ex. Chaise, Frigo, Drap housse">
   ${(S.articles.some(x=>x.piece===a.piece&&KUIS[x.cat])||/cuisine|plonge|réfectoire/i.test(piece(a.piece).nom))?`<label for="f_cat">Type</label><select id="f_cat">${['Vaisselle','Ustensiles de cuisine','Autre'].map(c=>`<option ${c===a.cat?'selected':''}>${c}</option>`).join('')}</select>`:''}
   <div class="row"><div class="grow"><label for="f_qte">Quantité</label><input id="f_qte" type="number" min="0" value="${a.qte}"></div>
   <div class="grow"><label for="f_etat">État</label><select id="f_etat" data-l="etats" data-v="${esc(a.etat)}">${optsL('etats',a.etat)}</select></div></div>
@@ -706,21 +708,23 @@ function vInter(){
    <button class="fab" data-a="newInt">＋ Signaler</button>`;
 }
 function vIntForm(){
-  return header('Signaler un problème')+`<div class="sec">
-  <label for="f_par">Signalé par</label><input id="f_par" list="l_users" value="${esc(prenom(me().nom))}" placeholder="Nom de la personne qui signale" autocomplete="off"><datalist id="l_users">${S.users.filter(u=>u.ok).map(u=>`<option value="${esc(prenom(u.nom))}">`).join('')}</datalist>
-  <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(ui.pre||'')}</select>
-  <label for="f_desc">Description</label><textarea id="f_desc" placeholder="Ex. Robinet qui fuit, dalle de plafond cassée…"></textarea>
-  <div class="row"><div class="grow"><label for="f_nat">Nature</label><select id="f_nat">${NATURES.map(n=>`<option>${n}</option>`).join('')}</select></div>
-  <div class="grow"><label for="f_cat">Catégorie</label><select id="f_cat">${ICATS.map(n=>`<option>${n}</option>`).join('')}</select></div></div>
-  <div class="row"><div class="grow"><label for="f_st">Statut</label><select id="f_st" data-l="statuts" data-v="${esc(S.listes.statuts[0])}">${optsL('statuts',S.listes.statuts[0])}</select></div>
-  <div class="grow"><label for="f_prio">Priorité</label><select id="f_prio" data-l="prios" data-v="À prévoir">${optsL('prios','À prévoir')}</select></div></div>
-  <label for="f_photo">Photo</label><input id="f_photo" type="file" accept="image/*" capture="environment"><img class="photo" id="prev" style="display:none" alt="">
-  <button class="btn" data-a="saveInt">Envoyer le signalement</button></div>`;
+  const ED=S.interventions.find(x=>x.id===ui.editId)||null;
+  return header(ED?'Modifier le signalement':'Signaler un problème')+`<div class="sec">
+  <label for="f_par">Signalé par</label><input id="f_par" list="l_users" value="${esc(ED?ED.par:prenom(me().nom))}" placeholder="Nom de la personne qui signale" autocomplete="off"><datalist id="l_users">${S.users.filter(u=>u.ok).map(u=>`<option value="${esc(prenom(u.nom))}">`).join('')}</datalist>
+  <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(ED?ED.piece:(ui.pre||''))}</select>
+  <label for="f_desc">Description</label><textarea id="f_desc" placeholder="Ex. Robinet qui fuit, dalle de plafond cassée…">${ED?esc(ED.desc):''}</textarea>
+  <div class="row"><div class="grow"><label for="f_nat">Nature</label><select id="f_nat">${NATURES.map(n=>`<option ${ED&&ED.nature===n?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div class="grow"><label for="f_cat">Catégorie</label><select id="f_cat">${ICATS.map(n=>`<option ${ED&&ED.cat===n?'selected':''}>${n}</option>`).join('')}</select></div></div>
+  <div class="row"><div class="grow"><label for="f_st">Statut</label><select id="f_st" data-l="statuts" data-v="${esc(ED?ED.statut:S.listes.statuts[0])}">${optsL('statuts',ED?ED.statut:S.listes.statuts[0])}</select></div>
+  <div class="grow"><label for="f_prio">Priorité</label><select id="f_prio" data-l="prios" data-v="${esc(ED?ED.prio:'À prévoir')}">${optsL('prios',ED?ED.prio:'À prévoir')}</select></div></div>
+  <label for="f_photo">Photo</label><input id="f_photo" type="file" accept="image/*" capture="environment"><img class="photo" id="prev" ${ED&&ED.photo?`src="${ED.photo}"`:'style="display:none"'} alt="">
+  <button class="btn" data-a="saveInt">${ED?'Enregistrer les modifications':'Envoyer le signalement'}</button></div>`;
 }
 function vIntDetail(){
   const i=S.interventions.find(x=>x.id===ui.id);if(!i)return header('Introuvable');
   return header('Intervention')+`<div class="sec">
   <div class="card"><div class="t">${esc(i.desc)}</div><div class="sub">${esc(pieceLabel(i.piece))}</div>
+  ${isStaff()||i.saisi===prenom(me().nom)||i.par===prenom(me().nom)?'<button class="btn small sec2" style="margin:8px 0" data-a="editInt">✎ Modifier le signalement</button>':''}
   <div class="sub">${esc(i.nature)} · ${esc(i.cat)} · signalé le ${fdate(i.date)} par ${esc(i.par)}${i.saisi&&i.saisi!==i.par?` (saisi par ${esc(i.saisi)})`:''}</div>
   ${i.photo?`<img class="photo" src="${i.photo}" alt="">`:''}</div>
   <div class="row"><div class="grow"><label for="f_st">Statut</label><select id="f_st" data-l="statuts" data-v="${esc(i.statut)}">${optsL('statuts',i.statut)}</select></div>
@@ -792,11 +796,11 @@ function vLoc(){
   <div class="onglets" style="margin-top:0"><button data-a="locPh" data-v="E" class="${ph==='E'?'on':''}">État d’entrée · ${nOk(l,'E')}/${l.pieces.length}</button><button data-a="locPh" data-v="S" class="${ph==='S'?'on':''}" ${entreeOk(l)?'':'style="opacity:.5"'}>${entreeOk(l)?'':'🔒 '}État de sortie · ${nOk(l,'S')}/${l.pieces.length}</button></div>
   <div class="sec">
   <div class="info">${ph==='E'?'Touche une pièce : chaque article est déjà rempli avec l’état de l’inventaire général. Corrige seulement ce qui diffère, puis valide la pièce.':'Touche une pièce : chaque article est déjà rempli avec l’état constaté à l’entrée. Corrige ce qui a changé : les écarts ressortent en rouge.'}</div>
-  ${!entreeOk(l)?'<div class="banner" style="margin:0 0 10px">État de sortie et signature verrouillés tant que toutes les pièces de l’état d’entrée ne sont pas validées.</div>':(ph==='E'&&!l.sigE?'<div class="banner" style="margin:0 0 10px;background:#e3f2dc;color:#2f5d1a">✔ État d’entrée terminé. <b>Demande maintenant la signature du client</b> (cadre « Signature » plus bas).</div>':(l.sigE&&!Object.keys(l.okS).length?'<div class="banner" style="margin:0 0 10px">⏳ En attente de l’inventaire « État de sortie »</div>':''))}
+  ${pbar(nOk(l,ph)+nOkV(l,ph),tot(l),ph==='E'?'Avancement de l’état d’entrée · pièces validées':'Avancement de l’état de sortie · pièces validées')}${!entreeOk(l)?'<div class="banner" style="margin:0 0 10px">État de sortie et signature verrouillés tant que toutes les pièces de l’état d’entrée ne sont pas validées.</div>':(ph==='E'&&!l.sigE?'<div class="banner" style="margin:0 0 10px;background:#e3f2dc;color:#2f5d1a">✔ État d’entrée terminé. <b>Demande maintenant la signature du client</b> (cadre « Signature » plus bas).</div>':(l.sigE&&!Object.keys(l.okS).length?'<div class="banner" style="margin:0 0 10px">⏳ En attente de l’inventaire « État de sortie »</div>':''))}
   <div class="pgrid">${l.pieces.map(pid=>{const n=S.articles.filter(a=>a.piece===pid&&!KUIS[a.cat]).length,ok=pOk(l,ph,pid),e=ph==='S'?ecartsPiece(l,pid):0;
-    return `<button class="pb ${ok?(e?'ecart':'fait'):''}" data-a="openLP" data-p="${pid}"><span class="t">${esc(piece(pid).nom)}</span><span class="row" style="gap:6px"><span class="sub grow">${n} article${n>1?'s':''}</span><span class="badge ${ok?(e?'imp':'ok'):'neu'}">${ok?(e?e+' écart'+(e>1?'s':''):'✔ Validée'):'À faire'}</span></span></button>`}).join('')}</div>
+    return `<button class="pb ${ok?(e?'ecart':'fait'):''}" data-a="openLP" data-p="${pid}"><span class="t">${esc(piece(pid).nom)}</span><span class="row" style="gap:6px"><span class="sub grow">${n} article${n>1?'s':''}</span><span class="badge ${ok?(e?'imp':'ok'):'neu'}">${ok?(e?e+' écart'+(e>1?'s':''):'✔ Validée'):(l.pos&&l.pos[ph+pid]>0?'En cours · '+(l.pos[ph+pid]+1)+'/'+n:'À faire')}</span></span></button>`}).join('')}</div>
   ${vUnits(l).length?`<h2>🍽️ Vaisselle et ustensiles</h2><div class="pgrid">${vUnits(l).map(pid=>{const n=S.articles.filter(a=>a.piece===pid&&KUIS[a.cat]).length,ok=l['ok'+ph]['V:'+pid],e=ph==='S'&&ok?S.articles.filter(a=>a.piece===pid&&KUIS[a.cat]&&ecartS(l.ctrl[a.id]||{})).length:0;
-    return `<button class="pb ${ok?(e?'ecart':'fait'):''}" data-a="openLV" data-p="${pid}"><span class="t">${esc(piece(pid).nom)}</span><span class="row" style="gap:6px"><span class="sub grow">${n} article${n>1?'s':''}</span><span class="badge ${ok?(e?'imp':'ok'):'neu'}">${ok?(e?e+' écart'+(e>1?'s':''):'✔ Validée'):'À faire'}</span></span></button>`}).join('')}</div>`:''}
+    return `<button class="pb ${ok?(e?'ecart':'fait'):''}" data-a="openLV" data-p="${pid}"><span class="t">${esc(piece(pid).nom)}</span><span class="row" style="gap:6px"><span class="sub grow">${n} article${n>1?'s':''}</span><span class="badge ${ok?(e?'imp':'ok'):'neu'}">${ok?(e?e+' écart'+(e>1?'s':''):'✔ Validée'):(l.pos&&l.pos[ph+'V:'+pid]>0?'En cours · '+(l.pos[ph+'V:'+pid]+1)+'/'+n:'À faire')}</span></span></button>`}).join('')}</div>`:''}
   <h2>Signature du locataire · ${ph==='E'?'entrée':'sortie'}</h2><canvas class="sig" id="sig"></canvas>
   <div class="noprint row" style="margin-top:8px"><button class="btn sec2 small" data-a="clearSig">Effacer</button><button class="btn sec2 small" data-a="saveSig">Valider la signature</button></div>
   ${sig?`<div class="sub" style="margin-top:8px">Signature enregistrée :</div><img src="${sig}" alt="Signature" style="max-width:260px;border:1px solid var(--ligne);border-radius:8px;background:#fff">`:''}
@@ -824,13 +828,13 @@ function recapLoc(l){
   <p style="font-size:11px;color:#555;margin-top:14px">Document édité le ${fdate(today())} par ${esc(prenom(me().nom))}.</p></div>`}
 function locGo(d){const ae=document.activeElement;if(ae&&ae.blur)ae.blur();
   const n=S.articles.filter(a=>a.piece===ui.pid&&(ui.vm?KUIS[a.cat]:!KUIS[a.cat])).length,cur=Math.max(0,Math.min(ui.ai||0,n-1)),i=cur+d;
-  if(i<0)return toast('Premier article de la pièce');if(i>=n)return toast('Dernier article : valide la pièce');ui.ai=i;render();window.scrollTo(0,0)}
+  if(i<0)return toast('Premier article de la pièce');if(i>=n)return toast('Dernier article : valide la pièce');ui.ai=i;{const l=S.locations.find(x=>x.id===ui.id);if(l){l.pos=l.pos||{};l.pos[ui.ph+(ui.vm?'V:':'')+ui.pid]=i;save()}}render();window.scrollTo(0,0)}
 function vLocP(){
   const l=S.locations.find(x=>x.id===ui.id);if(!l)return header('Introuvable');
   const ph=ui.ph||'E',pid=ui.pid,arts=S.articles.filter(a=>a.piece===pid&&(ui.vm?KUIS[a.cat]:!KUIS[a.cat])),E=ph==='E',n=arts.length,ai=Math.max(0,Math.min(ui.ai||0,n-1)),last=ai>=n-1;
   const k=E?['eq','ee','re']:['sq','se','rs'];let corps='<div class="empty">Aucun article dans cette pièce.</div>';
   if(n){const a=arts[ai],c=l.ctrl[a.id]||{},r=E?{q:a.qte,e:a.etat,t:'Inventaire'}:{q:vide(c.eq)?a.qte:c.eq,e:c.ee||a.etat,t:'Entrée'},d=E?ecartE(c,a):ecartS(c);
-    corps=`<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="locPrec" ${ai===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${ai+1} / ${n}</b></div><button class="btn small sec2" data-a="locSuiv" ${last?'disabled':''}>Suivant ›</button></div>
+    corps=`${pbar(nOk(l,ph)+nOkV(l,ph),tot(l),E?'État d’entrée · pièces validées':'État de sortie · pièces validées')}${pbar(ai+1,n,'Articles de cette pièce')}<div class="row" style="gap:8px;margin-bottom:6px"><button class="btn small sec2" data-a="locPrec" ${ai===0?'disabled':''}>‹ Précédent</button><div class="grow" style="text-align:center"><b>${ai+1} / ${n}</b></div><button class="btn small sec2" data-a="locSuiv" ${last?'disabled':''}>Suivant ›</button></div>
     <div class="sub" style="text-align:center;margin-bottom:8px">← glisse pour changer d’article →</div>
     <div class="card" ${d?`style="border-color:${E?'var(--orange)':'var(--alerte)'}"`:''}>
     <div class="row"><div class="grow"><div class="t">${esc(a.nom)}${KUIS[a.cat]?` <span class="badge neu">${KUIS[a.cat]} ${esc(a.cat)}</span>`:''}</div><span class="ref">${r.t} : ${esc(r.q)} · ${esc(r.e)}</span></div></div>
@@ -946,10 +950,13 @@ const A={
     log(`${isNew?'a ajouté':'a modifié'} « ${nom} » (${piece(a.piece).nom})`);save();toast('Enregistré');back()
   },
   delArt(){const a=S.articles.find(x=>x.id===ui.id);ask('Supprimer cet article ?',()=>{S.articles=S.articles.filter(x=>x!==a);log(`a supprimé « ${a.nom} »`);save();back()})},
-  newInt(){go('intNew',{pre:ui.piece||''})},
+  newInt(){go('intNew',{pre:ui.piece||'',editId:''})},
+  editInt(){go('intNew',{editId:ui.id})},
   openInt(el){go('intDet',{id:el.dataset.id})},
   saveInt(){
     const desc=$('#f_desc').value.trim();if(!desc)return toast('Décris le problème');
+    const ED=S.interventions.find(x=>x.id===ui.editId);
+    if(ED){Object.assign(ED,{piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:$('#f_st').value,par:$('#f_par').value.trim()||ED.par});const im=$('#f_photo').dataset.img;if(im)ED.photo=im;if(ED.statut==='Terminé'&&!ED.fin)ED.fin=today();log(`a modifié « ${desc} »`);save();toast('Signalement modifié');return back()}
     S.interventions.push({id:uid(),date:today(),piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:$('#f_st').value,par:$('#f_par').value.trim()||prenom(me().nom),saisi:prenom(me().nom),assigne:'',fin:'',photo:$('#f_photo').dataset.img||'',comments:[]});
     log(`a signalé : ${desc}`);save();toast('Signalement envoyé');back()
   },
@@ -978,8 +985,8 @@ const A={
     log(`a créé la location « ${nom} »`);save();toast('Location créée');ouvrir({t:'autrebat',grp:r.grp,d1:$('#f_d1').value,d2:$('#f_d2').value,bat:$('#f_bat').value})
   },
   locPh(el){const l=S.locations.find(x=>x.id===ui.id);if(el.dataset.v==='S'&&!entreeOk(l))return toast(MSG_E);ui.ph=el.dataset.v;if(ui.ph==='S'){l.pieces.forEach(p=>preRemplir(l,p,'S'));save()}render()},
-  openLP(el){const l=S.locations.find(x=>x.id===ui.id);const ph=phase(l);if(ph==='S'&&!entreeOk(l))return toast(MSG_E);preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:0,vm:false})},
-  openLV(el){const l=S.locations.find(x=>x.id===ui.id);const ph=phase(l);if(ph==='S'&&!entreeOk(l))return toast(MSG_E);preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:0,vm:true})},
+  openLP(el){const l=S.locations.find(x=>x.id===ui.id);const ph=phase(l);if(ph==='S'&&!entreeOk(l))return toast(MSG_E);preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:(l.pos&&l.pos[ph+el.dataset.p])||0,vm:false})},
+  openLV(el){const l=S.locations.find(x=>x.id===ui.id);const ph=phase(l);if(ph==='S'&&!entreeOk(l))return toast(MSG_E);preRemplir(l,el.dataset.p,ph);save();go('locP',{pid:el.dataset.p,ph,ai:(l.pos&&l.pos[ph+'V:'+el.dataset.p])||0,vm:true})},
   locVais(){const l=S.locations.find(x=>x.id===ui.id),f=()=>{l.vais=!l.vais;log(`a ${l.vais?'activé':'désactivé'} le contrôle vaisselle de « ${l.nom} »`);save();render()};if(l.vais)ask('Désactiver le contrôle de la vaisselle et des ustensiles ? Les saisies déjà faites sont conservées.',f);else f()},
   validerP(){const l=S.locations.find(x=>x.id===ui.id),ph=ui.ph,vm=ui.vm;l['ok'+ph][vm?'V:'+ui.pid:ui.pid]=true;log(`a validé ${ph==='E'?'l’entrée':'la sortie'} de « ${piece(ui.pid).nom} »${vm?' (vaisselle)':''} (${l.nom})`);
     const suiv=(vm?vUnits(l):l.pieces).find(p=>vm?!l['ok'+ph]['V:'+p]:!pOk(l,ph,p));save();

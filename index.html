@@ -321,13 +321,31 @@ function vHeures(){
     <h2>Ajouter une activité</h2><div class="deux" style="grid-template-columns:70px minmax(0,1fr)"><input id="nico" value="📌" aria-label="Icône"><input id="nact" placeholder="Ex. Déneigement"></div><button class="btn" data-a="hActAdd">Ajouter</button></div>`;
   }
   const l=hFiltres(),tot=l.reduce((t,x)=>t+x.fin-x.debut,0);
-  return header('Gestion des heures')+onglets+(isStaff()?`<div class="chips"><button class="chip ${!ui.hSal?'on':''}" data-a="hSal" data-id="">Tous</button>${salaries().map(u=>`<button class="chip ${ui.hSal===u.id?'on':''}" data-a="hSal" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div>`:'')+
+  return header('Gestion des heures')+'<div class="noprint">'+onglets+(isStaff()?`<div class="chips"><button class="chip ${!ui.hSal?'on':''}" data-a="hSal" data-id="">Tous</button>${salaries().map(u=>`<button class="chip ${ui.hSal===u.id?'on':''}" data-a="hSal" data-id="${u.id}">${esc(prenom(u.nom))}</button>`).join('')}</div>`:'')+
   `<div class="sec" style="padding-top:6px"><button class="btn" data-a="hMan" style="margin-bottom:12px">＋ Ajouter un pointage</button><select id="hfa" aria-label="Activité"><option value="">Toutes les activités</option>${S.heures.acts.map(a=>`<option ${ui.hAct===a.n?'selected':''}>${esc(a.n)}</option>`).join('')}</select>
   <div class="tot" style="margin-top:10px"><div><b>Total heures sélectionnées</b><div style="font-size:13px;opacity:.85">${isStaff()?(ui.hSal?esc(hNom(ui.hSal)):'Tous les salariés'):esc(prenom(me().nom))} · ${l.length} pointage${l.length>1?'s':''}</div></div><span class="chrono">${hms(tot)}</span></div>
-  <div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap"><button class="btn small sec2" data-a="hApercu">📄 Aperçu</button>${isAdmin()?'<button class="btn small" data-a="hXlsx">⬇ Télécharger</button><button class="btn small sec2" data-a="hDrive">☁️ Mettre à jour</button>':''}</div>
+  <div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap"><button class="btn small sec2" data-a="hApercu">📄 Aperçu</button><button class="btn small sec2" data-a="printH">🖨️ Relevé PDF</button>${isAdmin()?'<button class="btn small" data-a="hXlsx">⬇ Télécharger</button><button class="btn small sec2" data-a="hDrive">☁️ Mettre à jour</button>':''}</div>
   ${l.length?l.map(x=>hLigne(x,isStaff())).join(''):'<div class="empty">Aucun pointage pour ce filtre.</div>'}
-</div>`;
+</div></div>`+recapHeures(l,tot);
 }
+function recapHeures(l,tot){
+  const RT='style="padding:4px 6px;border-bottom:1px solid #ccc;vertical-align:top"',TH='style="padding:5px 6px;text-align:left;border-bottom:2px solid #111"',aff=isStaff()&&!ui.hSal;
+  const hh=ms=>{const m=Math.round(ms/6e4);return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')},dj=t=>new Date(t).toLocaleDateString('fr-FR');
+  const L=l.slice().sort((a,b)=>aff?(hNom(a.sal).localeCompare(hNom(b.sal))||a.debut-b.debut):a.debut-b.debut),sub={},act={};
+  L.forEach(x=>{sub[x.sal]=(sub[x.sal]||0)+x.fin-x.debut;act[x.act]=(act[x.act]||0)+x.fin-x.debut});
+  const qui=isStaff()?(ui.hSal?hNom(ui.hSal):'Tous les salariés'):prenom(me().nom);
+  let rows='';L.forEach((x,i)=>{rows+=`<tr><td ${RT}>${dj(x.debut)}</td>${aff?`<td ${RT}>${esc(prenom(hNom(x.sal)))}</td>`:''}<td ${RT}>${esc(x.act)}${x.auto?' <i style="font-size:11px">(arrêt auto 23:59)</i>':''}</td><td ${RT}>${hm(x.debut)}</td><td ${RT}>${hm(x.fin)}</td><td ${RT} align="right">${hh(x.fin-x.debut)}</td></tr>`;
+    if(aff&&(i===L.length-1||L[i+1].sal!==x.sal))rows+=`<tr style="font-weight:700;background:#eee"><td colspan="5" style="padding:5px 6px">Sous-total ${esc(prenom(hNom(x.sal)))}</td><td style="padding:5px 6px;text-align:right">${hh(sub[x.sal])}</td></tr>`});
+  const box=t=>`<div style="flex:1;border:1px solid #111;height:90px;padding:6px;margin:0 6px;font-size:11px">${t}</div>`;
+  return `<div class="recap"><div style="font-size:11px;letter-spacing:.1em">CENTRE BELLEVUE · PALADRU</div>
+  <h1 style="font-size:22px;margin:4px 0 10px">Relevé de pointage</h1>
+  <table><tr><td ${RT}><b>Salarié</b></td><td ${RT}>${esc(qui)}</td><td ${RT}><b>Activité</b></td><td ${RT}>${ui.hAct?esc(ui.hAct):'Toutes'}</td></tr>
+  <tr><td ${RT}><b>Période</b></td><td ${RT}>${L.length?dj(L[0].debut)+' au '+dj(L[L.length-1].debut):'—'}</td><td ${RT}><b>Édité le</b></td><td ${RT}>${fdate(today())} par ${esc(prenom(me().nom))}</td></tr></table>
+  <h2 style="font-size:15px;margin:14px 0 6px">Total par activité</h2>
+  <table>${Object.keys(act).map(k=>`<tr><td ${RT}>${esc(k)}</td><td ${RT} align="right">${hh(act[k])}</td></tr>`).join('')||`<tr><td ${RT}>Aucun pointage</td></tr>`}<tr style="font-weight:700"><td style="padding:6px;border-top:2px solid #111">Total général</td><td style="padding:6px;border-top:2px solid #111;text-align:right">${hh(tot)}</td></tr></table>
+  <h2 style="font-size:15px;margin:14px 0 6px">Détail (${L.length} pointage${L.length>1?'s':''})</h2>
+  ${L.length?`<table><tr><th ${TH}>Date</th>${aff?`<th ${TH}>Salarié</th>`:''}<th ${TH}>Activité</th><th ${TH}>Début</th><th ${TH}>Fin</th><th ${TH} align="right">Durée</th></tr>${rows}</table>`:''}
+  <h2 style="font-size:15px;margin:16px 0 6px">Visas</h2><div style="display:flex;margin:0 -6px">${box('Salarié (date et signature)')}${box('Responsable (date et signature)')}</div></div>`}
 
 /* ---------- fichier tableur .xlsx (formules), sans bibliothèque ---------- */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -637,8 +655,8 @@ function vInv(){
   const add=!!ui.add,liste=!add&&!!(q||ui.vl||ui.piece),nbp=b=>S.pieces.filter(p=>p.bat===b&&vis(p,'inv')).length,nba=b=>S.articles.filter(a=>batOf(a.piece)===b&&vis(piece(a.piece),'inv')).length;
   const boutons=liste?'':(ui.bat?`<div class="pgrid">${S.pieces.filter(p=>p.bat===ui.bat&&vis(p,'inv')).map(p=>`<button class="pb" data-a="${add?'addP':'invP'}" data-p="${p.id}"><span class="t">${esc(p.nom)}</span><span class="sub">${esc(p.niveau)} · ${nb(p.id)} article${nb(p.id)>1?'s':''}</span></button>`).join('')}</div>${add?'':`<button class="btn sec2" style="margin-top:10px" data-a="invAll">Voir tous les articles du bâtiment</button>`}`
     :`<div class="pgrid">${Object.entries(BAT).map(([k,v])=>`<button class="pb" data-a="invBat" data-b="${k}"><span class="t">${v}</span><span class="sub">${nbp(k)} pièces · ${nba(k)} articles</span></button>`).join('')}</div>`);
-  return header(add?(ui.bat?'Ajouter · '+BAT[ui.bat]:'Ajouter un article'):ui.bat&&!liste?BAT[ui.bat]:'Inventaire')+(liste?batChips():'')+
-  `<div class="sec" style="padding-top:6px">${boutons}
+  return header(add?(ui.bat?'Ajouter · '+BAT[ui.bat]:'Ajouter un article'):ui.bat&&!liste?BAT[ui.bat]:'Inventaire')+'<div class="noprint">'+(liste?batChips():'')+
+  `<div class="sec" style="padding-top:6px">${add?'':'<button class="btn small sec2" data-a="printInv" style="margin-bottom:10px">🖨️ Récapitulatif PDF</button>'}${boutons}
   ${add?'':`<input id="q" style="margin-top:12px" placeholder="Rechercher (chaise, frigo, lit…)" value="${esc(ui.q)}">`}
   ${!liste?'':(ids.length?ids.map(p=>`<div class="pieceh">${esc(pieceLabel(p))}</div>${byPiece[p].map((a,i,A)=>`${KUIS[a.cat]&&(i===0||A[i-1].cat!==a.cat)?`<div class="sub" style="margin:10px 2px 4px;font-weight:700">${KUIS[a.cat]} ${esc(a.cat)}</div>`:''}
     <div class="card tap" data-a="editArt" data-id="${a.id}"><div class="row">
@@ -646,8 +664,24 @@ function vInv(){
       <div class="grow"><div class="t">${esc(a.nom)}</div><div class="sub">${a.obs?esc(a.obs):'&nbsp;'}</div></div>
       <div style="text-align:right"><div class="t">× ${a.qte}</div><span class="badge ${badgeEtat(a.etat)}">${esc(a.etat||'à contrôler')}</span></div>
     </div></div>`).join('')}`).join(''):`<div class="empty">Aucun article trouvé.</div>`)}
-  </div>${add?'':'<button class="fab" data-a="newArt">＋ Article</button>'}`;
+  </div>${add?'':'<button class="fab" data-a="newArt">＋ Article</button>'}</div>`+(add?'':recapInv());
 }
+function recapInv(){
+  const RT='style="padding:4px 6px;border-bottom:1px solid #ccc;vertical-align:top"',TH='style="padding:5px 6px;text-align:left;border-bottom:2px solid #111"',E=S.listes.etats,rk=new Map(S.pieces.map((p,i)=>[p.id,i]));
+  const A=S.articles.filter(a=>vis(piece(a.piece),'inv')&&(!ui.bat||batOf(a.piece)===ui.bat)&&(!ui.piece||a.piece===ui.piece)).sort((a,b)=>(rk.has(a.piece)?rk.get(a.piece):9999)-(rk.has(b.piece)?rk.get(b.piece):9999));
+  const perim=ui.piece?piece(ui.piece).nom+' ('+BAT[ui.bat||batOf(ui.piece)]+')':ui.bat?BAT[ui.bat]:'Tous les bâtiments',detail=!!(ui.bat||ui.piece),n=(l,e)=>l.filter(a=>(a.etat||'')===e).length;
+  const att=A.filter(a=>a.etat&&a.etat!==E[0]);
+  const syn=detail?'':`<h2 style="font-size:15px;margin:14px 0 6px">Synthèse par bâtiment</h2><table><tr><th ${TH}>Bâtiment</th><th ${TH}>Pièces</th><th ${TH}>Articles</th>${E.map(e=>`<th ${TH}>${esc(e)}</th>`).join('')}<th ${TH}>À contrôler</th></tr>${Object.keys(BAT).map(b=>{const g=A.filter(a=>batOf(a.piece)===b);return g.length?`<tr><td ${RT}>${BAT[b]}</td><td ${RT}>${new Set(g.map(a=>a.piece)).size}</td><td ${RT}>${g.length}</td>${E.map(e=>`<td ${RT}>${n(g,e)}</td>`).join('')}<td ${RT}>${n(g,'')}</td></tr>`:''}).join('')}</table>`;
+  const ligne=a=>`<tr><td ${RT}>${esc(a.nom)}${KUIS[a.cat]?` <span style="font-size:11px;color:#555">· ${esc(a.cat)}</span>`:''}</td><td ${RT}>${a.qte}</td><td ${RT}>${esc(a.etat||'à contrôler')}</td><td ${RT}>${esc(a.obs||'')}</td></tr>`;
+  let det='';if(detail){let cur='';A.forEach(a=>{if(a.piece!==cur){cur=a.piece;det+=`<tr><td colspan="4" style="padding:9px 6px 3px;font-weight:700;background:#eee">${esc(pieceLabel(cur))}</td></tr>`}det+=ligne(a)})}
+  return `<div class="recap"><div style="font-size:11px;letter-spacing:.1em">CENTRE BELLEVUE · PALADRU</div>
+  <h1 style="font-size:22px;margin:4px 0 10px">Inventaire · récapitulatif</h1>
+  <table><tr><td ${RT}><b>Périmètre</b></td><td ${RT}>${esc(perim)}</td><td ${RT}><b>Articles</b></td><td ${RT}>${A.length}</td></tr><tr><td ${RT}><b>Édité le</b></td><td ${RT}>${fdate(today())} par ${esc(prenom(me().nom))}</td><td ${RT}><b>États</b></td><td ${RT}>${E.map(e=>esc(e)+' '+n(A,e)).join(' · ')}${n(A,'')?' · à contrôler '+n(A,''):''}</td></tr></table>
+  ${syn}
+  <h2 style="font-size:15px;margin:14px 0 6px">Points d’attention (${att.length})</h2>
+  ${att.length?`<table><tr><th ${TH}>Pièce</th><th ${TH}>Article</th><th ${TH}>Qté</th><th ${TH}>État</th><th ${TH}>Observations</th></tr>${att.map(a=>`<tr><td ${RT}>${esc(piece(a.piece).nom)}</td><td ${RT}>${esc(a.nom)}</td><td ${RT}>${a.qte}</td><td ${RT}>${esc(a.etat)}</td><td ${RT}>${esc(a.obs||'')}</td></tr>`).join('')}</table>`:'<p>Aucun article en état dégradé.</p>'}
+  ${detail?`<h2 style="font-size:15px;margin:16px 0 6px">Détail par pièce</h2><table><tr><th ${TH}>Désignation</th><th ${TH}>Qté</th><th ${TH}>État</th><th ${TH}>Observations</th></tr>${det}</table>`:''}
+  </div>`}
 const badgeEtat=e=>e==='Normal'?'ok':e==='Moyen'||e==='Vétuste'?'prev':'imp';
 
 const pbar=(v,t,lbl)=>`<div style="margin:6px 0 10px"><div class="row" style="font-size:13px;color:var(--gris)"><span class="grow">${lbl}</span><b>${v} / ${t}</b></div><div class="pbar"><i style="width:${t?Math.round(100*v/t):0}%"></i></div></div>`;
@@ -695,18 +729,34 @@ function vInter(){
   if(!liste){
     const g=ui.bat?`<div class="pgrid">${S.pieces.filter(p=>p.bat===ui.bat).map(p=>{const n=nO(i=>i.piece===p.id);return `<button class="pb" data-a="intP" data-p="${p.id}"><span class="t">${esc(p.nom)}</span><span class="sub">${esc(p.niveau)}${n?` · <b>${n} à traiter</b>`:''}</span></button>`}).join('')}</div><button class="btn sec2" style="margin-top:10px" data-a="intAll">Voir toutes les interventions du bâtiment</button>`
      :`<div class="pgrid">${Object.entries(BAT).map(([k,v])=>{const n=nO(i=>batOf(i.piece)===k);return `<button class="pb" data-a="intBat" data-b="${k}"><span class="t">${v}</span><span class="sub">${n?`<b>${n} à traiter</b>`:'rien à traiter'}</span></button>`}).join('')}</div><button class="btn sec2" style="margin-top:10px" data-a="intAll">Voir toutes les interventions</button>`;
-    return header(ui.bat?BAT[ui.bat]:'Entretien courant')+`<div class="sec" style="padding-top:6px">${g}</div><button class="fab" data-a="newInt">＋ Signaler</button>`}
+    return header(ui.bat?BAT[ui.bat]:'Entretien courant')+`<div class="noprint"><div class="sec" style="padding-top:6px"><button class="btn small sec2" data-a="printInter" style="margin-bottom:10px">🖨️ Récapitulatif PDF</button>${g}</div><button class="fab" data-a="newInt">＋ Signaler</button></div>`+recapInter()}
   const l=S.interventions.filter(i=>(ui.statut==='Tous'||i.statut===ui.statut)&&(!ui.bat||batOf(i.piece)===ui.bat)&&(!ui.piece||i.piece===ui.piece)).sort((a,b)=>prioN(a.prio)-prioN(b.prio)||b.date.localeCompare(a.date));
   return header('Entretien courant')+
-  `<div class="chips">${[...S.listes.statuts,'Tous'].map(s=>`<button class="chip ${ui.statut===s?'on':''}" data-a="statut" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>`+(ui.piece?`<div class="sec" style="padding-bottom:0"><div style="font-size:20px;font-weight:800;color:var(--lac)">${esc(piece(ui.piece).nom)}</div></div>`:batChips())+
-  `<div class="sec" style="padding-top:6px">${l.length?l.map(i=>`
+  `<div class="noprint"><div class="chips">${[...S.listes.statuts,'Tous'].map(s=>`<button class="chip ${ui.statut===s?'on':''}" data-a="statut" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>`+(ui.piece?`<div class="sec" style="padding-bottom:0"><div style="font-size:20px;font-weight:800;color:var(--lac)">${esc(piece(ui.piece).nom)}</div></div>`:batChips())+
+  `<div class="sec" style="padding-top:6px"><button class="btn small sec2" data-a="printInter" style="margin-bottom:10px">🖨️ Récapitulatif PDF</button>${l.length?l.map(i=>`
    <div class="card tap" data-a="openInt" data-id="${i.id}">
     <div class="row"><div class="grow"><div class="t">${esc(i.desc)}</div><div class="sub">${esc(pieceLabel(i.piece))}</div>
     <div class="sub">${fdate(i.date)} · signalé par ${esc(i.par)}${i.assigne?' · <b>→ '+esc(i.assigne)+'</b>':''}${i.comments.length?` · 💬 ${i.comments.length}`:''}</div></div>
     <div style="text-align:right"><span class="badge ${prioCls(i.prio)}">${esc(i.prio)}</span><br><span class="sub">${esc(i.statut)}</span></div></div>
    </div>`).join(''):'<div class="empty">Rien à signaler ici 👍</div>'}</div>
-   <button class="fab" data-a="newInt">＋ Signaler</button>`;
+   <button class="fab" data-a="newInt">＋ Signaler</button></div>`+recapInter();
 }
+function recapInter(){
+  const liste=!!(ui.vl||ui.piece),stF=liste?ui.statut:'À traiter',RT='style="padding:4px 6px;border-bottom:1px solid #ccc;vertical-align:top"',TH='style="padding:5px 6px;text-align:left;border-bottom:2px solid #111"';
+  const rk=new Map(S.pieces.map((p,i)=>[p.id,i])),bk=Object.keys(BAT);
+  const L=S.interventions.filter(i=>(!ui.bat||batOf(i.piece)===ui.bat)&&(!ui.piece||i.piece===ui.piece)&&(stF==='Tous'||(stF==='À traiter'?i.statut!=='Terminé':i.statut===stF)))
+    .sort((a,b)=>(bk.indexOf(batOf(a.piece))-bk.indexOf(batOf(b.piece)))||((rk.get(a.piece)||0)-(rk.get(b.piece)||0))||(prioN(a.prio)-prioN(b.prio))||a.date.localeCompare(b.date));
+  const perim=ui.piece?piece(ui.piece).nom+' ('+BAT[ui.bat||batOf(ui.piece)]+')':ui.bat?BAT[ui.bat]:'Tous les bâtiments';
+  const cnt=(k,v)=>L.filter(i=>i[k]===v).length;
+  const rows=bk.map(b=>{const g=L.filter(i=>batOf(i.piece)===b);return g.length?`<tr><td colspan="6" style="padding:10px 6px 4px;font-weight:700;background:#eee">${BAT[b]} · ${g.length}</td></tr>`+g.map(i=>`<tr><td ${RT}>${fdate(i.date)}</td><td ${RT}>${esc(piece(i.piece).nom)}</td><td ${RT}>${esc(i.desc)}<div style="font-size:11px;color:#555">${esc(i.nature)} · ${esc(i.cat)}${i.comments.length?' · '+i.comments.length+' commentaire'+(i.comments.length>1?'s':''):''}</div></td><td ${RT}>${esc(i.prio)}</td><td ${RT}>${esc(i.statut)}${i.fin?'<div style="font-size:11px;color:#555">le '+fdate(i.fin)+'</div>':''}</td><td ${RT}>${esc(i.par)}${i.assigne?'<div style="font-size:11px;color:#555">→ '+esc(i.assigne)+'</div>':''}</td></tr>`).join(''):''}).join('');
+  return `<div class="recap"><div style="font-size:11px;letter-spacing:.1em">CENTRE BELLEVUE · PALADRU</div>
+  <h1 style="font-size:22px;margin:4px 0 10px">Entretien courant · récapitulatif</h1>
+  <table><tr><td ${RT}><b>Périmètre</b></td><td ${RT}>${esc(perim)}</td><td ${RT}><b>Statut</b></td><td ${RT}>${stF==='À traiter'?'À traiter (non terminés)':esc(stF)}</td></tr>
+  <tr><td ${RT}><b>Total</b></td><td ${RT}>${L.length} intervention${L.length>1?'s':''}</td><td ${RT}><b>Édité le</b></td><td ${RT}>${fdate(today())} par ${esc(prenom(me().nom))}</td></tr></table>
+  <p style="margin:10px 0 2px"><b>Priorités :</b> ${S.listes.prios.map(p=>esc(p)+' '+cnt('prio',p)).join(' · ')}</p>
+  <p style="margin:2px 0 12px"><b>Statuts :</b> ${S.listes.statuts.map(p=>esc(p)+' '+cnt('statut',p)).join(' · ')}</p>
+  ${L.length?`<table><tr><th ${TH}>Date</th><th ${TH}>Pièce</th><th ${TH}>Description</th><th ${TH}>Priorité</th><th ${TH}>Statut</th><th ${TH}>Signalé par</th></tr>${rows}</table>`:'<p>Aucune intervention pour ce périmètre.</p>'}
+  </div>`}
 function vIntForm(){
   const ED=S.interventions.find(x=>x.id===ui.editId)||null;
   return header(ED?'Modifier le signalement':'Signaler un problème')+`<div class="sec">
@@ -928,6 +978,9 @@ const A={
   to(el){go(el.dataset.r,{bat:'',piece:'',q:''})},
   bat(el){ui.bat=el.dataset.v;ui.piece='';render()},
   invP(el){const p=el.dataset.p,L=S.articles.filter(a=>a.piece===p&&vis(piece(a.piece),'inv'));if(!L.length)return toast('Aucun article dans cette pièce : utilise ＋ Article');go('art',{id:L[0].id,ctrlP:p})},
+  printH(){try{window.print()}catch(e){toast('Impression indisponible dans cette vue')}},
+  printInv(){try{window.print()}catch(e){toast('Impression indisponible dans cette vue')}},
+  printInter(){try{window.print()}catch(e){toast('Impression indisponible dans cette vue')}},
   intBat(el){go('inter',{bat:el.dataset.b,piece:'',vl:false})},
   intP(el){go('inter',{piece:el.dataset.p,vl:true})},
   intAll(){ui.vl=true;render()},

@@ -407,7 +407,7 @@ function dessinFen(){
   if(fen.t==='compte'){const v=fen.v,adm=v.role==='Administrateur',staff=v.role==='Staff';h=`<div class="row"><h3 class="grow">${fen.id?'Compte':'Nouveau compte'}</h3>${croix}</div>
     <label for="c_nom">Prénom (ou nom affiché)</label><input id="c_nom" value="${esc(v.nom)}" placeholder="Ex. Sophie">
     <label for="c_mail">Adresse e-mail</label><input id="c_mail" type="email" value="${esc(v.email)}" placeholder="prenom@exemple.fr" autocomplete="off">
-    <label for="c_mdp">Mot de passe</label><input id="c_mdp" type="text" value="${esc(v.mdp)}" ${fen.id?'disabled':''} placeholder="${fen.id?'Non modifiable ici':'6 caractères minimum'}" autocomplete="off">
+    <label for="c_mdp">Mot de passe</label><input id="c_mdp" type="text" value="${esc(v.mdp)}" ${fen.id?'disabled':''} placeholder="${fen.id?'Non modifiable ici':'8 caractères minimum'}" autocomplete="off">
     ${adm?'<div class="info">Ton compte : administrateur unique, accès à tout. Seul ce compte voit la page Administrateur.</div>':`
     <label for="c_role">Type de compte</label><select id="c_role"><option value="Salarié" ${v.role==='Salarié'?'selected':''}>Salarié : pages cochées, heures individuelles</option><option value="Staff" ${staff?'selected':''}>Staff autorisé : toutes les pages, heures de toute l’équipe</option></select>
     <label class="ck" style="margin-top:14px"><input type="checkbox" id="c_ok" ${v.ok?'checked':''}> Compte autorisé (peut se connecter)</label>
@@ -415,7 +415,7 @@ function dessinFen(){
     ${staff?'<div class="sub">Le staff autorisé a accès à tous les modules.</div>':'<div class="sub">Gestion des heures : le salarié ne voit que ses propres heures.</div>'}`}
     <div class="btns">${fen.id&&!adm?'<button class="btn danger" data-a="cSup">Supprimer</button>':''}<button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="cOk">Enregistrer</button></div>`}
   if(fen.t==='demande')h=`<div class="row"><h3 class="grow">Demander un accès</h3>${croix}</div><p class="sub">L’administrateur recevra ta demande et choisira les pages que tu peux ouvrir.</p>
-    <label for="d_nom">Prénom</label><input id="d_nom"><label for="d_mail">Adresse e-mail</label><input id="d_mail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false"><label for="d_mdp">Mot de passe choisi</label><input id="d_mdp" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="6 caractères minimum (visible)">
+    <label for="d_nom">Prénom</label><input id="d_nom"><label for="d_mail">Adresse e-mail</label><input id="d_mail" type="email" autocapitalize="off" autocorrect="off" spellcheck="false"><label for="d_mdp">Mot de passe choisi</label><input id="d_mdp" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="8 caractères minimum (visible)">
     <div class="btns"><button class="btn sec2" data-a="fermer">Annuler</button><button class="btn" data-a="demOk">Envoyer la demande</button></div>`;
   if(fen.t==='apercu'){const l=hFiltres().slice().sort((a,b)=>a.debut-b.debut),tot=l.reduce((t,x)=>t+x.fin-x.debut,0),aff=isStaff()&&!ui.hSal,qui=isStaff()?(ui.hSal?hNom(ui.hSal):'Tous les salariés'):prenom(me().nom);
     const hh=ms=>{const m=Math.round(ms/6e4);return String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0')},td='style="padding:5px 6px;border-bottom:1px solid #ddd"';
@@ -920,7 +920,7 @@ const A={
     ui=UI0();log('s’est connecté');save();render();window.scrollTo(0,0)},
   demande(){ouvrir({t:'demande'})},
   async demOk(){const nom=$('#d_nom').value.trim(),m=$('#d_mail').value.trim(),p=$('#d_mdp').value;
-    if(!nom)return toast('Indique ton prénom');if(!emailOk(m))return toast('Adresse e-mail invalide');if(p.length<6)return toast('Mot de passe : 6 caractères minimum');
+    if(!nom)return toast('Indique ton prénom');if(!emailOk(m))return toast('Adresse e-mail invalide');if(p.length<8)return toast('Mot de passe : 8 caractères minimum');
     const{error}=await sb.auth.signUp({email:m,password:p,options:{data:{nom}}});
     if(error)return toast(/already|registered/i.test(error.message)?'Cette adresse a déjà un compte':'Erreur : '+error.message);
     await sb.auth.signOut();fermer();render();toast('Demande envoyée à l’administrateur')},
@@ -1003,7 +1003,7 @@ const A={
   async autoriser(el){const u=S.users.find(x=>x.id===el.dataset.id);u.ok=true;await majProfil(u);log(`a autorisé le compte de ${prenom(u.nom)}`);save();render();toast(`Compte de ${prenom(u.nom)} autorisé`)},
   async cOk(){const v=lireCompte();if(!v.nom)return toast('Indique un prénom');if(!emailOk(v.email))return toast('Adresse e-mail invalide');
     if(fen.id){const u=S.users.find(x=>x.id===fen.id);Object.assign(u,{nom:v.nom,role:v.role,ok:v.ok,acces:v.acces});if(!await majProfil(u))return;log(`a modifié le compte de ${prenom(v.nom)}`)}
-    else{if(v.mdp.length<6)return toast('Mot de passe : 6 caractères minimum');
+    else{if(v.mdp.length<8)return toast('Mot de passe : 8 caractères minimum');
       const tmp=supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
       const{data,error}=await tmp.auth.signUp({email:v.email,password:v.mdp,options:{data:{nom:v.nom}}});
       if(error||!data.user)return toast(error&&/already|registered/i.test(error.message)?'Cette adresse a déjà un compte':'Création impossible');

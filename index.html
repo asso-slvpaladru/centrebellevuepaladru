@@ -736,7 +736,7 @@ function vInter(){
   `<div class="sec" style="padding-top:6px"><button class="btn small sec2" data-a="printInter" style="margin-bottom:10px">🖨️ Récapitulatif PDF</button>${l.length?l.map(i=>`
    <div class="card tap" data-a="openInt" data-id="${i.id}">
     <div class="row"><div class="grow"><div class="t">${esc(i.desc)}</div><div class="sub">${esc(pieceLabel(i.piece))}</div>
-    <div class="sub">${fdate(i.date)} · signalé par ${esc(i.par)}${i.assigne?' · <b>→ '+esc(i.assigne)+'</b>':''}${i.comments.length?` · 💬 ${i.comments.length}`:''}</div></div>
+    <div class="sub">${fdate(i.date)}${i.fin?' → fait le '+fdate(i.fin):''} · signalé par ${esc(i.par)}${i.assigne?' · <b>→ '+esc(i.assigne)+'</b>':''}${i.comments.length?` · 💬 ${i.comments.length}`:''}</div></div>
     <div style="text-align:right"><span class="badge ${prioCls(i.prio)}">${esc(i.prio)}</span><br><span class="sub">${esc(i.statut)}</span></div></div>
    </div>`).join(''):'<div class="empty">Rien à signaler ici 👍</div>'}</div>
    <button class="fab" data-a="newInt">＋ Signaler</button></div>`+recapInter();
@@ -757,10 +757,12 @@ function recapInter(){
   <p style="margin:2px 0 12px"><b>Statuts :</b> ${S.listes.statuts.map(p=>esc(p)+' '+cnt('statut',p)).join(' · ')}</p>
   ${L.length?`<table><tr><th ${TH}>Date</th><th ${TH}>Pièce</th><th ${TH}>Description</th><th ${TH}>Priorité</th><th ${TH}>Statut</th><th ${TH}>Signalé par</th></tr>${rows}</table>`:'<p>Aucune intervention pour ce périmètre.</p>'}
   </div>`}
+function intDates(dt,fn,st){dt=dt||today();fn=fn||'';if(fn&&fn<dt)return null;if(fn)st='Terminé';else if(st==='Terminé')fn=today();return{dt,fn,st}}
 function vIntForm(){
   const ED=S.interventions.find(x=>x.id===ui.editId)||null;
   return header(ED?'Modifier le signalement':'Signaler un problème')+`<div class="sec">
   <label for="f_par">Signalé par</label><input id="f_par" list="l_users" value="${esc(ED?ED.par:prenom(me().nom))}" placeholder="Nom de la personne qui signale" autocomplete="off"><datalist id="l_users">${S.users.filter(u=>u.ok).map(u=>`<option value="${esc(prenom(u.nom))}">`).join('')}</datalist>
+  <div class="row"><div class="grow"><label for="f_date">Date du signalement</label><input id="f_date" type="date" value="${ED?ED.date:today()}"></div><div class="grow"><label for="f_fin">Réalisée le (si faite)</label><input id="f_fin" type="date" value="${ED&&ED.fin?ED.fin:''}"></div></div>
   <label for="f_piece">Pièce</label><select id="f_piece">${pieceOptions(ED?ED.piece:(ui.pre||''))}</select>
   <label for="f_desc">Description</label><textarea id="f_desc" placeholder="Ex. Robinet qui fuit, dalle de plafond cassée…">${ED?esc(ED.desc):''}</textarea>
   <div class="row"><div class="grow"><label for="f_nat">Nature</label><select id="f_nat">${NATURES.map(n=>`<option ${ED&&ED.nature===n?'selected':''}>${n}</option>`).join('')}</select></div>
@@ -775,12 +777,13 @@ function vIntDetail(){
   return header('Intervention')+`<div class="sec">
   <div class="card"><div class="t">${esc(i.desc)}</div><div class="sub">${esc(pieceLabel(i.piece))}</div>
   ${isStaff()||i.saisi===prenom(me().nom)||i.par===prenom(me().nom)?'<button class="btn small sec2" style="margin:8px 0" data-a="editInt">✎ Modifier le signalement</button>':''}
-  <div class="sub">${esc(i.nature)} · ${esc(i.cat)} · signalé le ${fdate(i.date)} par ${esc(i.par)}${i.saisi&&i.saisi!==i.par?` (saisi par ${esc(i.saisi)})`:''}</div>
+  <div class="sub">${esc(i.nature)} · ${esc(i.cat)} · signalé le ${fdate(i.date)} par ${esc(i.par)}${i.saisi&&i.saisi!==i.par?` (saisi par ${esc(i.saisi)})`:''}${i.fin?` · <b>réalisée le ${fdate(i.fin)}</b>`:''}</div>
   ${i.photo?`<img class="photo" src="${i.photo}" alt="">`:''}</div>
   <div class="row"><div class="grow"><label for="f_st">Statut</label><select id="f_st" data-l="statuts" data-v="${esc(i.statut)}">${optsL('statuts',i.statut)}</select></div>
   <div class="grow"><label for="f_prio">Priorité</label><select id="f_prio" data-l="prios" data-v="${esc(i.prio)}">${optsL('prios',i.prio)}</select></div></div>
   <div class="sub" style="margin-top:6px">« ＋ Ajouter… » en bas d’un menu crée un nouveau statut ou une nouvelle priorité.</div>
   <label for="f_as">Assigné à</label><select id="f_as"><option value="">— personne —</option>${S.users.filter(u=>u.ok).map(u=>`<option ${u.nom===i.assigne?'selected':''}>${esc(u.nom)}</option>`).join('')}</select>
+  <label for="f_fin">Réalisée le (laisser vide si pas encore faite)</label><input id="f_fin" type="date" value="${i.fin||''}">
   <button class="btn" data-a="saveIntDetail">Enregistrer</button>
   <h2 style="margin-top:22px;font-size:14px;color:var(--gris);text-transform:uppercase">Commentaires</h2>
   ${i.comments.map(c=>`<div class="com"><b>${esc(c.u)}</b> <span class="sub">${new Date(c.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span><br>${esc(c.txt)}</div>`).join('')||'<div class="sub">Aucun commentaire.</div>'}
@@ -1008,15 +1011,18 @@ const A={
   openInt(el){go('intDet',{id:el.dataset.id})},
   saveInt(){
     const desc=$('#f_desc').value.trim();if(!desc)return toast('Décris le problème');
-    const ED=S.interventions.find(x=>x.id===ui.editId);
-    if(ED){Object.assign(ED,{piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:$('#f_st').value,par:$('#f_par').value.trim()||ED.par});const im=$('#f_photo').dataset.img;if(im)ED.photo=im;if(ED.statut==='Terminé'&&!ED.fin)ED.fin=today();log(`a modifié « ${desc} »`);save();toast('Signalement modifié');return back()}
-    S.interventions.push({id:uid(),date:today(),piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:$('#f_st').value,par:$('#f_par').value.trim()||prenom(me().nom),saisi:prenom(me().nom),assigne:'',fin:'',photo:$('#f_photo').dataset.img||'',comments:[]});
+    const ED=S.interventions.find(x=>x.id===ui.editId),D=intDates($('#f_date').value,$('#f_fin').value,$('#f_st').value);
+    if(!D)return toast('La date de réalisation ne peut pas précéder celle du signalement');
+    if(D.fn&&$('#f_st').value!=='Terminé')toast('Date de réalisation saisie : statut passé à « Terminé »');
+    if(ED){Object.assign(ED,{piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:D.st,date:D.dt,fin:D.fn,par:$('#f_par').value.trim()||ED.par});const im=$('#f_photo').dataset.img;if(im)ED.photo=im;log(`a modifié « ${desc} »`);save();toast('Signalement modifié');return back()}
+    S.interventions.push({id:uid(),date:D.dt,piece:$('#f_piece').value,nature:$('#f_nat').value,desc,cat:$('#f_cat').value,prio:$('#f_prio').value,statut:D.st,par:$('#f_par').value.trim()||prenom(me().nom),saisi:prenom(me().nom),assigne:'',fin:D.fn,photo:$('#f_photo').dataset.img||'',comments:[]});
     log(`a signalé : ${desc}`);save();toast('Signalement envoyé');back()
   },
   saveIntDetail(){
     const i=S.interventions.find(x=>x.id===ui.id);const old=i.statut;
-    i.statut=$('#f_st').value;i.prio=$('#f_prio').value;i.assigne=$('#f_as').value;
-    if(i.statut==='Terminé'&&!i.fin){i.fin=today()}
+    const D=intDates(i.date,$('#f_fin').value||(($('#f_st').value==='Terminé'&&i.fin)||''),$('#f_st').value);
+    if(!D)return toast('La date de réalisation ne peut pas précéder celle du signalement');
+    i.statut=D.st;i.fin=D.fn;i.prio=$('#f_prio').value;i.assigne=$('#f_as').value;
     log(old!==i.statut?`a passé « ${i.desc} » à ${i.statut}`:`a mis à jour « ${i.desc} »`);save();toast('Enregistré');back()
   },
   addCom(){const t=$('#f_com').value.trim();if(!t)return;const i=S.interventions.find(x=>x.id===ui.id);i.comments.push({u:prenom(me().nom),t:Date.now(),txt:t});log(`a commenté « ${i.desc} »`);save();render()},
